@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@sharadox/internationalization-web-library':
-        specifier: ^0.4.1
-        version: 0.4.1(next@16.4.5(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
+        specifier: 0.5.0-development.54
+        version: 0.5.0-development.54(next@16.4.5(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)
       '@sharadox/web-library':
         specifier: ^0.11.1
         version: 0.11.1
@@ -676,8 +676,8 @@ packages:
       eslint-config-next:
         optional: true
 
-  '@sharadox/internationalization-web-library@0.4.1':
-    resolution: {integrity: sha512-gABOfwgvLTKA+iOXrFfta+PoytlWIRR37Zy/M6aAHORaxz7hT9P2KxfgWh815DhStvjzJ+TRupUkPC8r2OrExA==}
+  '@sharadox/internationalization-web-library@0.5.0-development.54':
+    resolution: {integrity: sha512-HH05LnXR2ODPguNj69tOKpxeEnOrW6qdoY8vXOeagAvGx7ZR/2SL3mQDaYPtjYPzZjhggK9s28UWucokqW6Flw==}
     engines: {node: '>=26'}
     peerDependencies:
       next: '>=16'
@@ -2226,7 +2226,7 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  '@sharadox/internationalization-web-library@0.4.1(next@16.4.5(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
+  '@sharadox/internationalization-web-library@0.5.0-development.54(next@16.4.5(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@sharadox/web-library': 0.11.1
       next: 16.4.5(@babel/core@7.29.13)(@types/node@26.6.6)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

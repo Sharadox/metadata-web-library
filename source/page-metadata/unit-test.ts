@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { defineLocales } from "@sharadox/internationalization-web-library/locale";
 import { pageMetadata } from "@sharadox/metadata-web-library/page-metadata";
 
-const LOCALES = defineLocales({ locales: ["en", "pt"], defaultLocale: "en", languageTags: { pt: "pt-PT" } });
+const LOCALES = defineLocales({ locales: ["en", "pt"], defaultLocale: "en" });
 const base = {
   name: "Sharadox",
   url: "https://sharadox.com",
