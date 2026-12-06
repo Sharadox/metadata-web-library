@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/metadata-web-library`, newest first.
 
+## 0.11.2
+
+internationalization-web-library 0.5: Open Graph locales from its regionalTag (`pt_PT`, `en_US`); sites' `<html lang>` and hreflang are the bare locales.
+
 ## 0.11.1
 
 Workflows from git-hub-action-library v0.2.2: npm Trusted Publishing only
