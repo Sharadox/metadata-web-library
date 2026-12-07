@@ -3,7 +3,7 @@ import type {
   ApplicationIconFile,
   ApplicationIconOptions,
 } from "@sharadox/metadata-web-library/application-icons/type";
-import type { RenderSvg } from "@sharadox/metadata-web-library/render-svg/type";
+import type { RenderSvg } from "@sharadox/metadata-web-library/svg-render/type";
 
 /**
  * The mark's share of the icon's side. With the mark inside the middle half, it stays clear of every mask: circles,

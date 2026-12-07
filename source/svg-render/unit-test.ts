@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { renderSvg } from "@sharadox/metadata-web-library/render-svg";
+import { renderSvg } from "@sharadox/metadata-web-library/svg-render";
 
 test("renders an SVG at the size asked, as a PNG and as pixels", () => {
   const image = renderSvg(
