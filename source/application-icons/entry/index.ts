@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// The application-icons command: `application-icons [master]`, run from the application's folder.
+// The application-icon-build command, run from the application's folder: `application-icon-build [master]`.
+// `application-icons` runs it too while sites still call it by that old name.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { applicationIconFiles, MASTER_PATH } from "@sharadox/metadata-web-library/application-icons";
-import { renderSvg } from "@sharadox/metadata-web-library/render-svg";
+import { renderSvg } from "@sharadox/metadata-web-library/svg-render";
 
 try {
   for (const file of applicationIconFiles(readFileSync(process.argv[2] ?? MASTER_PATH, "utf8"), renderSvg)) {

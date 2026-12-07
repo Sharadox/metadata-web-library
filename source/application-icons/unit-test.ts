@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
   ApplicationIconError,
@@ -6,7 +7,7 @@ import {
   markShare,
   withoutBackground,
 } from "@sharadox/metadata-web-library/application-icons";
-import { renderSvg } from "@sharadox/metadata-web-library/render-svg";
+import { renderSvg } from "@sharadox/metadata-web-library/svg-render";
 
 /** A black square with a white mark `share` of its side wide (and half as tall), centered. */
 const master = (share: number, viewBox = "0 0 100 100") =>
@@ -62,4 +63,14 @@ test("measures the mark without a textured background, when the background is ma
     '<svg><path d="M0 0"/></svg>',
   );
   expect(withoutBackground(master(MARK_SHARE))).toBe(master(MARK_SHARE));
+});
+
+test("the command is application-icon-build; application-icons still runs it while sites call it", () => {
+  const { bin } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+    bin: Record<string, string>;
+  };
+  expect(bin).toEqual({
+    "application-icon-build": "./distribution/application-icons/entry/index.js",
+    "application-icons": "./distribution/application-icons/entry/index.js",
+  });
 });

@@ -1,5 +1,5 @@
 import { Resvg } from "@resvg/resvg-js";
-import type { RenderedImage } from "@sharadox/metadata-web-library/render-svg/type";
+import type { RenderedImage } from "@sharadox/metadata-web-library/svg-render/type";
 
 /**
  * Renders an SVG `size` pixels wide with resvg (the optional `@resvg/resvg-js` peer dependency), without system

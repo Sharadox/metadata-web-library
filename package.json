@@ -1,6 +1,6 @@
 {
   "name": "@sharadox/metadata-web-library",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "description": "Everything search engines, share cards and installation need: page metadata, sitemaps, robots rules, web app manifests, app icons from one master, JSON-LD structured data and share images for Next.js.",
   "private": false,
   "license": "SEE LICENSE IN LICENSE.md",
@@ -42,7 +42,7 @@
     "format:check": "prettier --check .",
     "type-check": "tsc --noEmit",
     "test:unit": "vitest run --coverage",
-    "documentation": "typedoc",
+    "documentation:build": "typedoc",
     "verify": "turbo run format:check lint type-check test:unit build",
     "prepare": "turborepo-configuration library && (husky || true)",
     "test:benchmark": "vitest bench --run --passWithNoTests"
@@ -94,8 +94,8 @@
     "react": ">=19"
   },
   "bin": {
-    "application-icons": "./distribution/application-icons/entry/index.js",
-    "app-icons": "./distribution/application-icons/entry/index.js"
+    "application-icon-build": "./distribution/application-icons/entry/index.js",
+    "application-icons": "./distribution/application-icons/entry/index.js"
   },
   "peerDependenciesMeta": {
     "@resvg/resvg-js": {
