@@ -30,6 +30,12 @@ The email card is drawn at three times the size it is shown at (768 by 432, `dis
 
 No side effects declared (the package ships no stylesheets), so bundlers drop what isn't used.
 
+## 0.8.1
+
+- Workflows from the shared source (#26)
+- Workflows from the shared source (#27)
+- Latest Sharadox libraries: internationalization-web-library ^0.2.3, web-library ^0.8.0 (#29)
+
 ## 0.8.0
 
 The background alone in three shapes: background-landscape.png (was background.png), background-portrait.png 1080×1920 and background-square.png 1080×1080
@@ -37,3 +43,40 @@ The background alone in three shapes: background-landscape.png (was background.p
 ## 0.7.0
 
 SOCIAL_IMAGES adds background.png (the background alone) and email-card.png (the landscape headline, 256 by 144, corners rounded 12 px); every image says mark and radius; socialImageScale
+
+## 0.6.0
+
+- Social images (0.6.0) (#17)
+
+## 0.5.0
+
+- App icons on a textured background (0.5.0) (#15)
+
+## 0.4.0
+
+- App icons from one master (0.4.0) (#13)
+
+## 0.3.0
+
+- Share card for sub-pages (0.3.0) (#11)
+
+## 0.2.1
+
+- Examples use the · separator (0.2.1) (#9)
+
+## 0.2.0
+
+- Security policy; shared actions 0.1.6 (third-party actions pinned) (#5)
+- llms.txt and security.txt builders, home-screen title, shared separator (0.2.0) (#7)
+
+## 0.1.2
+
+- American English; engines follows the Node.js LTS (#3)
+
+## 0.1.1
+
+- Share images keep the default font when none are given (0.1.1) (#1)
+
+## 0.1.0
+
+- Start metadata-web-library (0.1.0)
