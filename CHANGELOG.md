@@ -4,7 +4,7 @@ What changed in each version of `@sharadox/metadata-web-library`, newest first.
 
 ## 0.12.0
 
-Actions named by their verb: the export path `render-svg` is now `svg-render` (`renderSvg`, `RenderSvg` and `RenderedImage` unchanged); the icon command is `application-icon-build`, and `application-icons` still runs it while sites call it. The deprecated `app-icons` path and command are gone, as 0.10 announced.
+Actions named by their verb: the export path `render-svg` is now `svg-render` (`renderSvg`, `RenderSvg` and `RenderedImage` unchanged); the icon command is `application-icon-build`, and `application-icons` still runs it while sites call it. The deprecated `app-icons` path and command are gone, as 0.9 announced.
 
 ## 0.11.2
 
