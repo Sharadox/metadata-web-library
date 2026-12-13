@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { defineLocales } from "@sharadox/internationalization-web-library/locale";
 import { localizedSitemap } from "@sharadox/metadata-web-library/sitemap";
 
@@ -32,4 +32,15 @@ test("defaults to the home page, equal priorities and now", () => {
   expect(other!.priority).toBe(1);
   expect(entry!.changeFrequency).toBe("weekly");
   expect(entry!.lastModified).toBeInstanceOf(Date);
+});
+
+test("lists the branch's own addresses on a preview", () => {
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "development");
+  const [entry] = localizedSitemap({ url: "https://sharadox.com", locales: LOCALES, lastModified });
+  expect(entry).toMatchObject({
+    url: "https://development.sharadox.com/en",
+    alternates: { languages: { en: "https://development.sharadox.com/en", pt: "https://development.sharadox.com/pt" } },
+  });
+  vi.unstubAllEnvs();
 });

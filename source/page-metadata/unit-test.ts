@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { defineLocales } from "@sharadox/internationalization-web-library/locale";
 import { pageMetadata } from "@sharadox/metadata-web-library/page-metadata";
 
@@ -10,6 +10,10 @@ const base = {
   title: "Sharadox · Simple",
   description: "Studio.",
 };
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("pageMetadata", () => {
   test("describes a localized home page completely", () => {
@@ -58,5 +62,23 @@ describe("pageMetadata", () => {
       images: [{ url: "/en/opengraph-image", width: 1200, height: 630, alt: "Sharadox" }],
     });
     expect(metadata.twitter).toMatchObject({ images: [{ url: "/en/opengraph-image", alt: "Sharadox" }] });
+  });
+
+  test("points the home page's share cards at its own language's card files", () => {
+    const metadata = pageMetadata({ ...base, locale: "pt" });
+    expect(metadata.openGraph).toMatchObject({
+      images: [{ url: "/pt/opengraph-image", width: 1200, height: 630, alt: "Sharadox", type: "image/png" }],
+    });
+    expect(metadata.twitter).toMatchObject({
+      images: [{ url: "/pt/twitter-image", width: 1200, height: 630, alt: "Sharadox", type: "image/png" }],
+    });
+  });
+
+  test("bases every address on the branch's own domain on a preview", () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF", "development");
+    const metadata = pageMetadata({ ...base, locale: "en" });
+    expect(metadata.metadataBase).toEqual(new URL("https://development.sharadox.com"));
+    expect(metadata.authors).toEqual([{ name: "Sharadox", url: "https://development.sharadox.com" }]);
   });
 });

@@ -4,6 +4,8 @@ What changed in each version of `@sharadox/metadata-web-library`, newest first.
 
 ## 0.12.0
 
+`branch-address`: every address is the deployment's own branch's (`development.<domain>`, `<feature>.development.<domain>`), never a preview's `*.vercel.app`: page metadata (base, authors, canonical, Open Graph and Twitter), the sitemap, robots and security.txt use it, and page metadata names the locale's `opengraph-image` and `twitter-image` files itself by default.
+
 Actions named by their verb: the export path `render-svg` is now `svg-render` (`renderSvg`, `RenderSvg` and `RenderedImage` unchanged); the icon command is `application-icon-build`, and `application-icons` still runs it while sites call it. The deprecated `app-icons` path and command are gone, as 0.9 announced.
 
 ## 0.11.2

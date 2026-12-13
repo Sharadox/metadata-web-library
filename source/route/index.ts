@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { notFound } from "next/navigation";
+import { branchAddress } from "@sharadox/metadata-web-library/branch-address";
 import { securityText } from "@sharadox/metadata-web-library/security-text";
 import { SHARE_IMAGE_SIZE } from "@sharadox/metadata-web-library/share-image";
 import { isSocialImageName, SOCIAL_IMAGES } from "@sharadox/metadata-web-library/social-image";
@@ -31,9 +32,9 @@ export function fileRoute(path: string, contentType = "text/markdown; charset=ut
   return textRoute(() => readFile(join(process.cwd(), path), "utf8"), contentType);
 }
 
-/** The `/.well-known/security.txt` (RFC 9116), renewed for a year with every build. */
+/** The `/.well-known/security.txt` (RFC 9116), renewed for a year with every build, at the branch's own address. */
 export function securityTextRoute({ url, ...options }: SecurityTextRouteOptions) {
-  return textRoute(() => securityText({ ...options, canonical: `${url}/.well-known/security.txt` }));
+  return textRoute(() => securityText({ ...options, canonical: `${branchAddress(url)}/.well-known/security.txt` }));
 }
 
 /**
