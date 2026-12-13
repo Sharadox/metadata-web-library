@@ -46,6 +46,16 @@ test("serves the security.txt with its own address", async () => {
   expect(text).toContain("Preferred-Languages: en");
 });
 
+test("gives the security.txt the branch's own address on a preview", async () => {
+  vi.stubEnv("VERCEL_ENV", "preview");
+  vi.stubEnv("VERCEL_GIT_COMMIT_REF", "development");
+  const text = await (
+    await securityTextRoute({ contact: "mailto:security@example.com", url: "https://example.com" }).GET()
+  ).text();
+  expect(text).toContain("Canonical: https://development.example.com/.well-known/security.txt");
+  vi.unstubAllEnvs();
+});
+
 test("draws every social image in every language, and refuses other names", async () => {
   const render = vi.fn(({ locale, name }) => new Response(`${locale}/${name}`));
   const route = socialImageRoute({ locales, render });
