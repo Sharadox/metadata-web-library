@@ -6,7 +6,7 @@ import type { RenderedImage } from "@sharadox/metadata-web-library/svg-render/ty
  * fonts, so the same file gives the same pixels on every machine.
  *
  * @example
- * writeFileSync("public/icon-192.png", renderSvg(readFileSync("src/app/icon.svg", "utf8"), 192).png);
+ * writeFileSync("public/source/application-icon/192x192.png", renderSvg(readFileSync("src/app/icon.svg", "utf8"), 192).png);
  */
 export function renderSvg(svg: string, size: number): RenderedImage {
   const image = new Resvg(svg, { fitTo: { mode: "width", value: size }, font: { loadSystemFonts: false } }).render();

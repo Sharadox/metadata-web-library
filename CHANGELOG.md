@@ -8,6 +8,8 @@ What changed in each version of `@sharadox/metadata-web-library`, newest first.
 
 Actions named by their verb: the export path `render-svg` is now `svg-render` (`renderSvg`, `RenderSvg` and `RenderedImage` unchanged); the icon command is `application-icon-build`, and `application-icons` still runs it while sites call it. The deprecated `app-icons` path and command are gone, as 0.9 announced.
 
+A site's static files live in `public/source/` (served at `/source/…`): `application-icon-build` writes the manifest icons and the profile picture as `public/source/application-icon/192x192.png`, `512x512.png` (also the maskable icon, the same picture) and `index.png` (1080 pixels) instead of `public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `profile-picture.png`, and `DEFAULT_ICONS` points there. Sites move their files and redirect the old addresses temporarily.
+
 ## 0.11.2
 
 internationalization-web-library 0.5: Open Graph locales from its regionalTag (`pt_PT`, `en_US`); sites' `<html lang>` and hreflang are the bare locales.
