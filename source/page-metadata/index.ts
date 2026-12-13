@@ -3,13 +3,22 @@ import { branchAddress } from "@sharadox/metadata-web-library/branch-address";
 import { SEPARATOR } from "@sharadox/web-library/text/separator";
 import type { PageMetadataOptions } from "@sharadox/metadata-web-library/page-metadata/type";
 
+/** The media type of a share card file, from its extension; an address without one (a generated card) names none. */
+const IMAGE_TYPE: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+};
+
 /**
  * Everything search engines and share cards need for a localized page, as a Next.js `Metadata` object: title and
  * template, description, canonical address and hreflang alternates, Open Graph (with the locale and its
  * alternatives), a large-image Twitter card and robots rules. Every address is the branch's own (`branchAddress`:
  * `development.<domain>` on development's preview), and the share cards are named here, so Next.js never puts a
  * preview's `*.vercel.app` address in them: by default the `[locale]/opengraph-image` and `twitter-image` files
- * (`localizedShareImage`).
+ * (`localizedShareImage`), or the card the page names (`image`), such as a brand library's static 1200×630 file under
+ * `/source/`, described as fully (its size, and its type from its extension).
  *
  * @example
  * export async function generateMetadata({ params }) {
@@ -33,6 +42,14 @@ export function pageMetadata<Locale extends string>({
 }: PageMetadataOptions<Locale>): Metadata {
   const address = locales.localePath(locale, path);
   const site = branchAddress(url);
+  const givenType = image && IMAGE_TYPE[image.path.slice(image.path.lastIndexOf(".") + 1)];
+  const givenImage = image && {
+    url: image.path,
+    width: 1200,
+    height: 630,
+    alt: image.alt,
+    ...(givenType ? { type: givenType } : {}),
+  };
   const shareImage = (file: string) => ({
     url: locales.localePath(locale, `/${file}`),
     width: 1200,
@@ -62,13 +79,13 @@ export function pageMetadata<Locale extends string>({
       alternateLocale: locales.locales
         .filter((other) => other !== locale)
         .map((other) => locales.openGraphLocale(other)),
-      images: [image ? { url: image.path, width: 1200, height: 630, alt: image.alt } : shareImage("opengraph-image")],
+      images: [givenImage ?? shareImage("opengraph-image")],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [image ? { url: image.path, alt: image.alt } : shareImage("twitter-image")],
+      images: [givenImage ?? shareImage("twitter-image")],
     },
     robots: indexable
       ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } }

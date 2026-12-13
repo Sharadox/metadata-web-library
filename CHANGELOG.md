@@ -10,6 +10,8 @@ Actions named by their verb: the export path `render-svg` is now `svg-render` (`
 
 A site's static files live in `public/source/` (served at `/source/…`): `application-icon-build` writes the manifest icons and the profile picture as `public/source/application-icon/192x192.png`, `512x512.png` (also the maskable icon, the same picture) and `index.png` (1080 pixels) instead of `public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png` and `profile-picture.png`, and `DEFAULT_ICONS` points there. Sites move their files and redirect the old addresses temporarily.
 
+`pageMetadata`'s `image` describes a static share card file (a brand library's 1200×630 card under `/source/`) as fully as the generated ones: its size and, from its extension, its type, for Open Graph and Twitter alike.
+
 ## 0.11.2
 
 internationalization-web-library 0.5: Open Graph locales from its regionalTag (`pt_PT`, `en_US`); sites' `<html lang>` and hreflang are the bare locales.
