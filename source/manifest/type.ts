@@ -11,8 +11,9 @@ export interface WebManifestOptions {
   backgroundColor: string;
   themeColor: string;
   /**
-   * Icons; by default `/icon.svg` (any size), `/icon-192.png`, `/icon-512.png` and `/icon-maskable-512.png`
-   * (purpose "maskable", with safe padding for round launchers).
+   * Icons; by default `/icon.svg` (any size), `/source/application-icon/192x192.png` and
+   * `/source/application-icon/512x512.png`, the latter also with purpose "maskable" (the mark sits inside the safe
+   * zone for round launchers).
    */
   icons?: { src: string; sizes: string; type: string; purpose?: "any" | "maskable" | "monochrome" }[];
 }

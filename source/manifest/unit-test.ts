@@ -15,6 +15,15 @@ test("makes an installable, standalone app with the default icons", () => {
   expect(DEFAULT_ICONS.some((icon) => icon.purpose === "maskable" && icon.sizes === "512x512")).toBe(true);
 });
 
+test("the default icons sit in the site's static folder, /source/application-icon/, besides the root SVG icon", () => {
+  expect(DEFAULT_ICONS.map((icon) => icon.src)).toEqual([
+    "/icon.svg",
+    "/source/application-icon/192x192.png",
+    "/source/application-icon/512x512.png",
+    "/source/application-icon/512x512.png",
+  ]);
+});
+
 test("takes a short name, description, id, start address and icons", () => {
   const manifest = webManifest({
     name: "Luis Pires Decor",
