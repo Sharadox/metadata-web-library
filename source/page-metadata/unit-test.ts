@@ -64,6 +64,30 @@ describe("pageMetadata", () => {
     expect(metadata.twitter).toMatchObject({ images: [{ url: "/en/opengraph-image", alt: "Sharadox" }] });
   });
 
+  test("describes a static share card file, such as a brand library's, as fully as the generated ones", () => {
+    const path = "/source/share-card/left-to-right/portuguese/index.png";
+    const metadata = pageMetadata({ ...base, locale: "pt", image: { path, alt: "Sharadox" } });
+    const card = { url: path, width: 1200, height: 630, alt: "Sharadox", type: "image/png" };
+    expect(metadata.openGraph).toMatchObject({ images: [card] });
+    expect(metadata.twitter).toMatchObject({ images: [card] });
+    for (const [extension, type] of [
+      ["jpg", "image/jpeg"],
+      ["jpeg", "image/jpeg"],
+      ["webp", "image/webp"],
+    ])
+      expect(
+        pageMetadata({ ...base, locale: "en", image: { path: `/source/card.${extension}`, alt: "Sharadox" } })
+          .openGraph,
+      ).toMatchObject({ images: [{ type }] });
+  });
+
+  test("names no type for a share card address without a known extension", () => {
+    const metadata = pageMetadata({ ...base, locale: "en", image: { path: "/en/opengraph-image", alt: "Sharadox" } });
+    expect(metadata.openGraph?.images).toEqual([
+      { url: "/en/opengraph-image", width: 1200, height: 630, alt: "Sharadox" },
+    ]);
+  });
+
   test("points the home page's share cards at its own language's card files", () => {
     const metadata = pageMetadata({ ...base, locale: "pt" });
     expect(metadata.openGraph).toMatchObject({

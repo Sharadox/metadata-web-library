@@ -22,7 +22,9 @@ export interface PageMetadataOptions<Locale extends string> {
   titleTemplate?: string;
   keywords?: readonly string[];
   /**
-   * The share card for this page, for example `{ path: "/en/social/landscape.png", alt: "Sharadox" }`. By default the
+   * The share card for this page (1200×630), for example a brand library's static file
+   * `{ path: "/source/share-card/…/index.png", alt: "Sharadox" }`, used for Open Graph and Twitter alike, its type
+   * taken from its extension (`.png`, `.jpg`, `.jpeg`, `.webp`). By default the
    * locale's `[locale]/opengraph-image` and `twitter-image` files, named here so that Next.js doesn't resolve them
    * against a preview's `*.vercel.app` address. A page in the same folder as those files (the `[locale]` home page)
    * must have this metadata too (`export { generateMetadata } from` its layout): without it, Next.js names the files
