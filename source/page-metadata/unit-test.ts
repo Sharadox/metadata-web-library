@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { defineLocales } from "@sharadox/internationalization-web-library/locale";
 import { pageMetadata } from "@sharadox/metadata-web-library/page-metadata";
 
@@ -11,6 +11,10 @@ const base = {
   description: "Studio.",
 };
 
+// pageMetadata sets VERCEL_BRANCH_URL on a preview: stubbed, the next test finds it as it was.
+beforeEach(() => {
+  vi.stubEnv("VERCEL_BRANCH_URL", undefined);
+});
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -88,14 +92,11 @@ describe("pageMetadata", () => {
     ]);
   });
 
-  test("points a page's share cards at its own card, in its language, its alt text the page's title", () => {
-    const card = (url: string, alt: string) => ({ url, width: 1200, height: 630, alt, type: "image/png" });
-    const home = pageMetadata({ ...base, locale: "pt" });
-    expect(home.openGraph).toMatchObject({ images: [card("/source/share-card/pt/index.png", "Sharadox · Simple")] });
-    expect(home.twitter).toMatchObject({ images: [card("/source/share-card/pt/index.png", "Sharadox · Simple")] });
-    const privacy = pageMetadata({ ...base, locale: "en", path: "/privacy", title: "Privacy" });
-    expect(privacy.openGraph).toMatchObject({ images: [card("/source/share-card/en/privacy/index.png", "Privacy")] });
-    expect(privacy.twitter).toMatchObject({ images: [card("/source/share-card/en/privacy/index.png", "Privacy")] });
+  test("leaves a page's share cards to Next.js's file metadata (opengraph-image, twitter-image) by default", () => {
+    const metadata = pageMetadata({ ...base, locale: "pt", path: "/privacy", title: "Privacidade" });
+    // An images key, even an empty one, would hide the segment's opengraph-image and twitter-image files.
+    expect(metadata.openGraph).not.toHaveProperty("images");
+    expect(metadata.twitter).not.toHaveProperty("images");
   });
 
   test("bases every address on the branch's own domain on a preview", () => {
@@ -104,5 +105,21 @@ describe("pageMetadata", () => {
     const metadata = pageMetadata({ ...base, locale: "en" });
     expect(metadata.metadataBase).toEqual(new URL("https://development.sharadox.com"));
     expect(metadata.authors).toEqual([{ name: "Sharadox", url: "https://development.sharadox.com" }]);
+  });
+
+  test("has Next.js name the share card files on the branch's own domain on a preview, never its vercel.app one", () => {
+    // Next.js names file metadata images on VERCEL_BRANCH_URL on a preview, whatever metadataBase says.
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_GIT_COMMIT_REF", "share-card.development");
+    vi.stubEnv("VERCEL_BRANCH_URL", "sharadox-git-share-card-development-sharadox.vercel.app");
+    pageMetadata({ ...base, locale: "en" });
+    expect(process.env.VERCEL_BRANCH_URL).toBe("share-card.development.sharadox.com");
+  });
+
+  test("leaves Vercel's branch address alone outside previews", () => {
+    vi.stubEnv("VERCEL_ENV", "production");
+    vi.stubEnv("VERCEL_BRANCH_URL", "sharadox-git-index-sharadox.vercel.app");
+    pageMetadata({ ...base, locale: "en" });
+    expect(process.env.VERCEL_BRANCH_URL).toBe("sharadox-git-index-sharadox.vercel.app");
   });
 });

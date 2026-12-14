@@ -48,30 +48,34 @@ export default () => webManifest({ name: "Sharadox", backgroundColor: "#000000",
 
 ### A share card for every page
 
-Every page names its own card, `/source/share-card/<locale><path>/index.png` (`shareCardPath`): `pageMetadata` points
-`og:image` and `twitter:image` at it, with the page's title as its alt text. One route draws them all, at build time,
-from the site's list of pages (at least every page in the sitemap) and its brand's design:
+Share cards are Next.js's own file metadata: each page's segment has an `opengraph-image.tsx`, and Next.js names it in
+the page's `og:image` and `twitter:image` itself (`/<locale><path>/opengraph-image?<hash>`; Twitter takes the Open
+Graph card when the segment has no `twitter-image`). `pageShareImage` gives everything the file exports: its size,
+type and alt text, the languages (and the pages under a dynamic segment) to draw at build time, and the image, drawn
+from the site's list of pages with each page's title in each language and the brand's design:
 
 ```tsx
-// src/app/source/share-card/[locale]/[...path]/route.ts
-export const dynamic = "force-static"; // leave both out with Cache Components, which prerenders the cards by itself
-export const dynamicParams = false;
-export const { GET, generateStaticParams } = shareCardRoute({
-  locales: LOCALES,
-  // A page without a title gets the brand's own card (the home page's line).
-  pages: (locale) => [{ path: "" }, { path: "/privacy", title: translate(PRIVACY.title, locale), description: "…" }],
-  render: ({ locale, title, description, width, height }) =>
-    shareImage(<div style={{ display: "flex" }}>{title ?? "Sharadox"}</div>, {
-      width,
-      height,
-      fonts: [{ name: "Geist", data: font, weight: 600 }],
-    }),
-});
+// src/app/[locale]/privacy/opengraph-image.tsx
+const card = pageShareImage({ locales: LOCALES, pages: sitePages, render: renderShareImage, path: "/privacy" });
+export const { size, contentType, alt, generateStaticParams } = card;
+export default card.image;
 ```
 
-With Cache Components (`cacheComponents: true`), the route can't take `dynamic` or `dynamicParams`, and a `render`
-that reads files (fonts, brand pictures) keeps it dynamic. Draw the card's bytes in a cached function, and it is
-prerendered at build like the rest:
+- `pages(locale)` lists every page with its title and description in that language; a page without a title (the home
+  page) gets the brand's own card.
+- `path` is the segment's address after the locale: `""` for the home page, and a dynamic segment in brackets,
+  `"/portfolio/[project]"`, draws one card for each page under it.
+- Next.js takes one alt text per file, the same in every language and for every page under a dynamic segment: the
+  page's title in the default language, or `alt` (which the home page and a dynamic segment must give).
+- Every page needs its own file, or it shows the card of the nearest segment above it that has one.
+- The home segment keeps a `twitter-image.tsx` too, so the address `/<locale>/twitter-image` keeps working:
+  `export { size, contentType, alt, generateStaticParams, default } from "./opengraph-image";`.
+- `pageMetadata` names no image unless given `image`, which would hide the segment's file. On a Vercel preview it
+  points `VERCEL_BRANCH_URL` at the branch's own domain, as Next.js names these files there whatever `metadataBase`
+  says (a `*.vercel.app` address otherwise).
+
+With Cache Components (`cacheComponents: true`), a `render` that reads files (fonts, brand pictures) keeps the image
+from being prerendered. Draw the card's bytes in a cached function, and it is prerendered at build like the rest:
 
 ```tsx
 async function drawCard(options: Parameters<typeof renderShareImage>[0]) {
@@ -79,16 +83,12 @@ async function drawCard(options: Parameters<typeof renderShareImage>[0]) {
   cacheLife("max");
   return new Uint8Array(await (await renderShareImage(options)).arrayBuffer());
 }
-export const { GET, generateStaticParams } = shareCardRoute({
+const card = pageShareImage({
   locales: LOCALES,
   pages: sitePages,
+  path: "/privacy",
   render: async (options) => new Response(await drawCard(options), { headers: { "content-type": "image/png" } }),
 });
-```
-
-```ts
-// next.config.ts: the old one-card-per-language addresses lead to the home page's card (307)
-redirects: async () => [...shareCardRedirects({ locales: LOCALES })],
 ```
 
 ## App icons
@@ -125,7 +125,7 @@ Commit the files; builds don't run the command. Run it again whenever the master
 | Import                    | Export                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `…/page-metadata`         | `pageMetadata({ name, url, locales, locale, title, description, path?, titleTemplate?, keywords?, indexable?, image? })` → Next.js `Metadata` (`image`: a page's own 1200×630 card, such as a brand library's static file under `/source/`, its type from its extension)                                                                                                                                                                                               |
-| `…/branch-address`        | `branchAddress(url, environment?)`: the deployment's own address, `url` in production and outside Vercel, `<branch>.<host>` on a preview of `development` or `<feature>.development`. Page metadata, the sitemap, robots and security.txt use it, and page metadata names the share cards itself, so no address is ever a preview's `*.vercel.app`                                                                                                                     |
+| `…/branch-address`        | `branchAddress(url, environment?)`: the deployment's own address, `url` in production and outside Vercel, `<branch>.<host>` on a preview of `development` or `<feature>.development`. Page metadata, the sitemap, robots and security.txt use it, and page metadata has Next.js name the share card files on it, so no address is ever a preview's `*.vercel.app`                                                                                                      |
 | `…/sitemap`               | `localizedSitemap({ url, locales, paths?, priority?, otherPriority?, changeFrequency?, lastModified? })`                                                                                                                                                                                                                                                                                                                                                               |
 | `…/robots`                | `robots({ url, indexable })`                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `…/social-image`          | `SOCIAL_IMAGES` (landscape 16:9 and portrait 9:16, each also with the site's headline; the background alone, landscape, portrait and square; a rounded email card of the landscape headline, drawn at 768 by 432 and shown at 256 by 144 (`display`)), `socialImageScale()`, `socialMarkSize()` (half the shorter side), `isSocialImageName()`: the images a brand posts on social media, drawn by each site with `shareImage` and served at `/<locale>/social/<name>` |
@@ -133,9 +133,9 @@ Commit the files; builds don't run the command. Run it again whenever the master
 | `…/structured-data`       | `<StructuredData data>` (escapes `<`)                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `…/structured-data-graph` | `structuredDataGraph(...nodes)` → `{ "@context", "@graph" }`                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `…/share-image`           | `shareImage(element, { width?, height?, fonts? })`, `SHARE_IMAGE_SIZE` (1200×630)                                                                                                                                                                                                                                                                                                                                                                                      |
-| `…/share-card`            | `shareCardPath(locale, path?)` (`/source/share-card/<locale><path>/index.png`, a page's own card), `SHARE_CARD_FOLDER`, `shareCardPagePath(segments)`, `shareCardRedirects({ locales })` (the old `/<locale>/opengraph-image` and `twitter-image` to the home page's card, 307)                                                                                                                                                                                        |
+| `…/share-card`            | the type `ShareCardPage` (`{ path, title?, description? }`): a page and what its card says, as a site lists its pages for `pageShareImage`                                                                                                                                                                                                                                                                                                                             |
 | `…/llms-text`             | `llmsText({ title, summary, details?, sections: [{ title, lines, style? }] })` → the site's `llms.txt` (llmstxt.org) for AI assistants                                                                                                                                                                                                                                                                                                                                 |
-| `…/route`                 | `textRoute`, `fileRoute`, `securityTextRoute`, `socialImageRoute`, `shareCardRoute` (every page's own card), `localizedShareImage` (one card per language, the older way): the handlers of llms.txt, LICENSE.md, security.txt, the social images and the share cards, so a site's route file keeps only its segment settings                                                                                                                                           |
+| `…/route`                 | `textRoute`, `fileRoute`, `securityTextRoute`, `socialImageRoute`, `pageShareImage` (a page segment's `opengraph-image`, with the page's title), `localizedShareImage` (one card per language, the older way): the handlers of llms.txt, LICENSE.md, security.txt, the social images and the share cards, so a site's route file keeps only its segment settings                                                                                                       |
 | `…/application-icons`     | `applicationIconFiles(svg, render, { tolerance? })` → `[{ path, contents }]`, `markShare(pixels, size)`, `MARK_SHARE` (0.5), `MASTER_PATH`, `ApplicationIconError`; the `application-icon-build` command (`application-icons` still runs it)                                                                                                                                                                                                                           |
 | `…/svg-render`            | `renderSvg(svg, size)` → `{ size, png, pixels }` (resvg, the optional `@resvg/resvg-js` peer dependency)                                                                                                                                                                                                                                                                                                                                                               |
 | `…/ico`                   | `icoFile([{ size, png }])` → a Windows icon file (`favicon.ico`) holding PNG images                                                                                                                                                                                                                                                                                                                                                                                    |

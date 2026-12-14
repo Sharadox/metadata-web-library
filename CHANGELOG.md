@@ -4,7 +4,7 @@ What changed in each version of `@sharadox/metadata-web-library`, newest first.
 
 ## 0.13.0
 
-Every page has its own share card: pageMetadata names /source/share-card/<locale><path>/index.png (its alt text the page's title), shareCardRoute draws each page's card with its title at build time, and shareCardRedirects leads the old /<locale>/opengraph-image and twitter-image to the home page's card (307).
+Every page has its own share card, the Next.js way: `pageShareImage` (`route`) gives a page segment's `opengraph-image.tsx` everything it exports (size, type, alt text from the page's title, the languages and dynamic pages to draw at build time, the image with the page's title in each language), and Next.js names it in `og:image` and `twitter:image` itself. `pageMetadata` names no image by default any more (its `image` option stays), and on a Vercel preview points `VERCEL_BRANCH_URL` at the branch's own domain, where Next.js names those files. Unreleased, this replaces the first draft of 0.13.0: `shareCardRoute`, `shareCardPath`, `SHARE_CARD_FOLDER`, `shareCardPagePath` and `shareCardRedirects` (one route serving every card under `/source/share-card/`) are gone, and `share-card` keeps only the type `ShareCardPage`.
 
 ## 0.12.0
 

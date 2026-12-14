@@ -1,14 +1,14 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not found");
   },
 }));
-const { fileRoute, localizedShareImage, securityTextRoute, shareCardRoute, socialImageRoute, textRoute } =
+const { fileRoute, localizedShareImage, pageShareImage, securityTextRoute, socialImageRoute, textRoute } =
   await import("@sharadox/metadata-web-library/route");
 
 const locales = { staticParams: () => [{ locale: "en" }, { locale: "pt" }] };
@@ -80,48 +80,72 @@ test("gives a share image's size, type, alt text and languages, and draws it at 
   expect(await (await image.image(context({ locale: "pt" }))).text()).toBe("pt 1200×630");
 });
 
-test("draws a share card for every page in every language, and refuses other pages and languages", async () => {
-  const pages = vi.fn((locale: string) => [
+describe("pageShareImage", () => {
+  const localesWithDefault = { ...locales, defaultLocale: "en" };
+  const pages = (locale: string) => [
     { path: "" },
     { path: "/privacy", title: locale === "pt" ? "Privacidade" : "Privacy", description: "How." },
-  ]);
+    { path: "/license", title: "License" },
+    { path: "/portfolio/house", title: "House" },
+    { path: "/portfolio/shop", title: "Shop" },
+    { path: "/services/shop", title: "Shop Services" },
+  ];
   const render = vi.fn(
     ({ locale, path, title, width, height }) => new Response(`${locale} ${path || "/"} ${title} ${width}×${height}`),
   );
-  const route = shareCardRoute({ locales, pages, render });
-  expect(await route.generateStaticParams()).toEqual([
-    { locale: "en", path: ["index.png"] },
-    { locale: "en", path: ["privacy", "index.png"] },
-    { locale: "pt", path: ["index.png"] },
-    { locale: "pt", path: ["privacy", "index.png"] },
-  ]);
-  const draw = (locale: string, path: string[]) =>
-    route.GET(new Request("https://example.com"), context({ locale, path }));
-  expect(await (await draw("pt", ["privacy", "index.png"])).text()).toBe("pt /privacy Privacidade 1200×630");
-  expect(render).toHaveBeenLastCalledWith({
-    locale: "pt",
-    path: "/privacy",
-    title: "Privacidade",
-    description: "How.",
-    width: 1200,
-    height: 630,
-  });
-  expect(await (await draw("en", ["index.png"])).text()).toBe("en / undefined 1200×630");
-  await expect(draw("en", ["contact", "index.png"])).rejects.toThrow("not found");
-  await expect(draw("en", ["privacy"])).rejects.toThrow("not found");
-  await expect(draw("fr", ["index.png"])).rejects.toThrow("not found");
-});
 
-test("takes the pages from an asynchronous list too", async () => {
-  const route = shareCardRoute({
-    locales,
-    pages: async () => [{ path: "/a", title: "A" }],
-    render: ({ title }) => new Response(title),
+  test("gives a page's opengraph-image its size, type, alt text (its title) and languages, and draws it", async () => {
+    const image = pageShareImage({ locales: localesWithDefault, pages, render, path: "/privacy" });
+    expect(image).toMatchObject({ size: { width: 1200, height: 630 }, contentType: "image/png", alt: "Privacy" });
+    expect(await image.generateStaticParams()).toEqual([{ locale: "en" }, { locale: "pt" }]);
+    expect(await (await image.image(context({ locale: "pt" }))).text()).toBe("pt /privacy Privacidade 1200×630");
+    expect(render).toHaveBeenLastCalledWith({
+      locale: "pt",
+      path: "/privacy",
+      title: "Privacidade",
+      description: "How.",
+      width: 1200,
+      height: 630,
+    });
   });
-  expect(await route.generateStaticParams()).toHaveLength(2);
-  expect(
-    await (
-      await route.GET(new Request("https://example.com"), context({ locale: "en", path: ["a", "index.png"] }))
-    ).text(),
-  ).toBe("A");
+
+  test("takes the alt text given, for a page without a title of its own (the home page)", async () => {
+    const image = pageShareImage({ locales: localesWithDefault, pages, render, path: "", alt: "Sharadox" });
+    expect(image.alt).toBe("Sharadox");
+    expect(await (await image.image(context({ locale: "en" }))).text()).toBe("en / undefined 1200×630");
+  });
+
+  test("asks for an alt text when the page has no title, or is many pages", () => {
+    expect(() => pageShareImage({ locales: localesWithDefault, pages, render, path: "" })).toThrow(
+      'The share image of "" needs an alt text',
+    );
+    expect(() => pageShareImage({ locales: localesWithDefault, pages, render, path: "/portfolio/[project]" })).toThrow(
+      'The share image of "/portfolio/[project]" needs an alt text',
+    );
+  });
+
+  test("draws one card per page of a dynamic segment, each with its own title", async () => {
+    const image = pageShareImage({
+      locales: localesWithDefault,
+      pages,
+      render,
+      path: "/portfolio/[project]",
+      alt: "Portfolio",
+    });
+    expect(await image.generateStaticParams()).toEqual([
+      { locale: "en", project: "house" },
+      { locale: "en", project: "shop" },
+      { locale: "pt", project: "house" },
+      { locale: "pt", project: "shop" },
+    ]);
+    expect(await (await image.image(context({ locale: "pt", project: "shop" }))).text()).toBe(
+      "pt /portfolio/shop Shop 1200×630",
+    );
+    await expect(image.image(context({ locale: "pt", project: "boat" }))).rejects.toThrow("not found");
+  });
+
+  test("refuses languages the site doesn't have", async () => {
+    const image = pageShareImage({ locales: localesWithDefault, pages, render, path: "/privacy" });
+    await expect(image.image(context({ locale: "fr" }))).rejects.toThrow("not found");
+  });
 });
