@@ -7,7 +7,7 @@ Everything search engines, share cards and installation need from a Next.js site
 - **Installation:** a web app manifest for an installable, online-only site (stable id, standalone window, icons including maskable).
 - **App icons:** every icon a site needs (favicon, home screen, manifest, maskable, profile picture) made from one master.
 - **Structured data:** JSON-LD rendered safely, and a graph helper to link several nodes.
-- **Share images:** Open Graph and Twitter cards rendered from JSX with your fonts.
+- **Share cards:** one Open Graph and Twitter card per page and language, with the page's own title, rendered from JSX with your fonts at build time.
 
 ## Install
 
@@ -46,14 +46,32 @@ export default () => webManifest({ name: "Sharadox", backgroundColor: "#000000",
 <StructuredData data={structuredDataGraph(organization, website)} />
 ```
 
+### A share card for every page
+
+Every page names its own card, `/source/share-card/<locale><path>/index.png` (`shareCardPath`): `pageMetadata` points
+`og:image` and `twitter:image` at it, with the page's title as its alt text. One route draws them all, at build time,
+from the site's list of pages (at least every page in the sitemap) and its brand's design:
+
 ```tsx
-// src/app/[locale]/opengraph-image.tsx
-export const size = SHARE_IMAGE_SIZE;
-export default async function Image() {
-  return shareImage(<div style={{ display: "flex" }}>Sharadox</div>, {
-    fonts: [{ name: "Geist", data: font, weight: 600 }],
-  });
-}
+// src/app/source/share-card/[locale]/[...path]/route.ts
+export const dynamic = "force-static"; // leave both out with Cache Components, which prerenders the cards by itself
+export const dynamicParams = false;
+export const { GET, generateStaticParams } = shareCardRoute({
+  locales: LOCALES,
+  // A page without a title gets the brand's own card (the home page's line).
+  pages: (locale) => [{ path: "" }, { path: "/privacy", title: translate(PRIVACY.title, locale), description: "…" }],
+  render: ({ locale, title, description, width, height }) =>
+    shareImage(<div style={{ display: "flex" }}>{title ?? "Sharadox"}</div>, {
+      width,
+      height,
+      fonts: [{ name: "Geist", data: font, weight: 600 }],
+    }),
+});
+```
+
+```ts
+// next.config.ts: the old one-card-per-language addresses lead to the home page's card (307)
+redirects: async () => [...shareCardRedirects({ locales: LOCALES })],
 ```
 
 ## App icons
@@ -98,8 +116,9 @@ Commit the files; builds don't run the command. Run it again whenever the master
 | `…/structured-data`       | `<StructuredData data>` (escapes `<`)                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `…/structured-data-graph` | `structuredDataGraph(...nodes)` → `{ "@context", "@graph" }`                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `…/share-image`           | `shareImage(element, { width?, height?, fonts? })`, `SHARE_IMAGE_SIZE` (1200×630)                                                                                                                                                                                                                                                                                                                                                                                      |
+| `…/share-card`            | `shareCardPath(locale, path?)` (`/source/share-card/<locale><path>/index.png`, a page's own card), `SHARE_CARD_FOLDER`, `shareCardPagePath(segments)`, `shareCardRedirects({ locales })` (the old `/<locale>/opengraph-image` and `twitter-image` to the home page's card, 307)                                                                                                                                                                                        |
 | `…/llms-text`             | `llmsText({ title, summary, details?, sections: [{ title, lines, style? }] })` → the site's `llms.txt` (llmstxt.org) for AI assistants                                                                                                                                                                                                                                                                                                                                 |
-| `…/route`                 | `textRoute`, `fileRoute`, `securityTextRoute`, `socialImageRoute`, `localizedShareImage`: the handlers of llms.txt, LICENSE.md, security.txt, the social images and the share images, so a site's route file keeps only its segment settings                                                                                                                                                                                                                           |
+| `…/route`                 | `textRoute`, `fileRoute`, `securityTextRoute`, `socialImageRoute`, `shareCardRoute` (every page's own card), `localizedShareImage` (one card per language, the older way): the handlers of llms.txt, LICENSE.md, security.txt, the social images and the share cards, so a site's route file keeps only its segment settings                                                                                                                                           |
 | `…/application-icons`     | `applicationIconFiles(svg, render, { tolerance? })` → `[{ path, contents }]`, `markShare(pixels, size)`, `MARK_SHARE` (0.5), `MASTER_PATH`, `ApplicationIconError`; the `application-icon-build` command (`application-icons` still runs it)                                                                                                                                                                                                                           |
 | `…/svg-render`            | `renderSvg(svg, size)` → `{ size, png, pixels }` (resvg, the optional `@resvg/resvg-js` peer dependency)                                                                                                                                                                                                                                                                                                                                                               |
 | `…/ico`                   | `icoFile([{ size, png }])` → a Windows icon file (`favicon.ico`) holding PNG images                                                                                                                                                                                                                                                                                                                                                                                    |
