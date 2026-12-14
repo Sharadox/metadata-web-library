@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { branchAddress } from "@sharadox/metadata-web-library/branch-address";
-import { shareCardPath } from "@sharadox/metadata-web-library/share-card";
 import { SEPARATOR } from "@sharadox/web-library/text/separator";
 import type { PageMetadataOptions } from "@sharadox/metadata-web-library/page-metadata/type";
 
@@ -16,10 +15,11 @@ const IMAGE_TYPE: Record<string, string> = {
  * Everything search engines and share cards need for a localized page, as a Next.js `Metadata` object: title and
  * template, description, canonical address and hreflang alternates, Open Graph (with the locale and its
  * alternatives), a large-image Twitter card and robots rules. Every address is the branch's own (`branchAddress`:
- * `development.<domain>` on development's preview), and the share cards are named here, so Next.js never puts a
- * preview's `*.vercel.app` address in them: by default the page's own card, with its title, in its language
- * (`/source/share-card/<locale><path>/index.png`, drawn by `shareCardRoute`), or the card the page names (`image`),
- * such as a static 1200×630 file under `/source/`, described as fully (its size, and its type from its extension).
+ * `development.<domain>` on development's preview). The share cards are Next.js's file metadata: each page segment's
+ * `opengraph-image.tsx` (`pageShareImage`), which Next.js names itself; on a Vercel preview Next.js names those on
+ * `VERCEL_BRANCH_URL`, the `*.vercel.app` address, whatever `metadataBase` says, so this points it at the branch's
+ * own domain. `image` names another card instead (a static 1200×630 file under `/source/`), described fully (its
+ * size, and its type from its extension).
  *
  * @example
  * export async function generateMetadata({ params }) {
@@ -43,6 +43,9 @@ export function pageMetadata<Locale extends string>({
 }: PageMetadataOptions<Locale>): Metadata {
   const address = locales.localePath(locale, path);
   const site = branchAddress(url);
+  // Next.js names a segment's opengraph-image and twitter-image files on VERCEL_BRANCH_URL on a preview (its
+  // vercel.app address), never on metadataBase: the branch's own domain instead, before Next.js reads it.
+  if (process.env.VERCEL_ENV === "preview") process.env.VERCEL_BRANCH_URL = new URL(site).host;
   const givenType = image && IMAGE_TYPE[image.path.slice(image.path.lastIndexOf(".") + 1)];
   const givenImage = image && {
     url: image.path,
@@ -51,8 +54,6 @@ export function pageMetadata<Locale extends string>({
     alt: image.alt,
     ...(givenType ? { type: givenType } : {}),
   };
-  // The page's own card (shareCardRoute draws it), its alt text the page's title, which it shows.
-  const pageCard = { url: shareCardPath(locale, path), width: 1200, height: 630, alt: title, type: "image/png" };
   return {
     metadataBase: new URL(site),
     title: { default: title, template: titleTemplate },
@@ -75,13 +76,14 @@ export function pageMetadata<Locale extends string>({
       alternateLocale: locales.locales
         .filter((other) => other !== locale)
         .map((other) => locales.openGraphLocale(other)),
-      images: [givenImage ?? pageCard],
+      // No images key without one: even an empty one would hide the segment's opengraph-image file.
+      ...(givenImage ? { images: [givenImage] } : {}),
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [givenImage ?? pageCard],
+      ...(givenImage ? { images: [givenImage] } : {}),
     },
     robots: indexable
       ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } }

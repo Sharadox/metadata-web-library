@@ -22,10 +22,10 @@ export interface PageMetadataOptions<Locale extends string> {
   titleTemplate?: string;
   keywords?: readonly string[];
   /**
-   * A share card for this page other than its own (1200×630), for example a static file
-   * `{ path: "/source/…/index.png", alt: "Sharadox" }`, used for Open Graph and Twitter alike, its type taken from
-   * its extension (`.png`, `.jpg`, `.jpeg`, `.webp`). By default the page's own card,
-   * `/source/share-card/<locale><path>/index.png` (`shareCardPath`), which the site draws with `shareCardRoute`.
+   * A share card for this page other than the one Next.js names from its segment's `opengraph-image` file
+   * (`pageShareImage`), for example a static 1200×630 file `{ path: "/source/…/index.png", alt: "Sharadox" }`, used
+   * for Open Graph and Twitter alike, its type taken from its extension (`.png`, `.jpg`, `.jpeg`, `.webp`). It hides
+   * the segment's own files.
    */
   image?: { path: string; alt: string };
   /** False keeps the page out of search engines (previews, demos). True by default. */
