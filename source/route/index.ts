@@ -60,8 +60,9 @@ export function socialImageRoute<Locale extends string>({ locales, render }: Soc
  * Every page's own share card, `/source/share-card/<locale><path>/index.png` (`shareCardPath`), the address
  * `pageMetadata` names as the page's Open Graph and Twitter image: each page in `pages` in each language, drawn with
  * its title at build time (1200×630). Serve it from `src/app/source/share-card/[locale]/[...path]/route.ts`; add
- * `dynamic = "force-static"` and `dynamicParams = false` there, unless the site uses Cache Components (which
- * prerenders it by itself and refuses those settings). Other pages and languages are not found.
+ * `dynamic = "force-static"` and `dynamicParams = false` there. With Cache Components (which refuses those settings),
+ * draw the card's bytes in a `"use cache"` function with `cacheLife("max")` instead, or reading its files keeps the
+ * route dynamic (README). Other pages and languages are not found.
  *
  * @example
  * export const dynamic = "force-static";

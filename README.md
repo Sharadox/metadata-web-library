@@ -69,6 +69,23 @@ export const { GET, generateStaticParams } = shareCardRoute({
 });
 ```
 
+With Cache Components (`cacheComponents: true`), the route can't take `dynamic` or `dynamicParams`, and a `render`
+that reads files (fonts, brand pictures) keeps it dynamic. Draw the card's bytes in a cached function, and it is
+prerendered at build like the rest:
+
+```tsx
+async function drawCard(options: Parameters<typeof renderShareImage>[0]) {
+  "use cache";
+  cacheLife("max");
+  return new Uint8Array(await (await renderShareImage(options)).arrayBuffer());
+}
+export const { GET, generateStaticParams } = shareCardRoute({
+  locales: LOCALES,
+  pages: sitePages,
+  render: async (options) => new Response(await drawCard(options), { headers: { "content-type": "image/png" } }),
+});
+```
+
 ```ts
 // next.config.ts: the old one-card-per-language addresses lead to the home page's card (307)
 redirects: async () => [...shareCardRedirects({ locales: LOCALES })],
