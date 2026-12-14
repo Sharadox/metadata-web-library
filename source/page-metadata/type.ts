@@ -22,13 +22,10 @@ export interface PageMetadataOptions<Locale extends string> {
   titleTemplate?: string;
   keywords?: readonly string[];
   /**
-   * The share card for this page (1200×630), for example a brand library's static file
-   * `{ path: "/source/share-card/…/index.png", alt: "Sharadox" }`, used for Open Graph and Twitter alike, its type
-   * taken from its extension (`.png`, `.jpg`, `.jpeg`, `.webp`). By default the
-   * locale's `[locale]/opengraph-image` and `twitter-image` files, named here so that Next.js doesn't resolve them
-   * against a preview's `*.vercel.app` address. A page in the same folder as those files (the `[locale]` home page)
-   * must have this metadata too (`export { generateMetadata } from` its layout): without it, Next.js names the files
-   * on that page itself, with the preview's address.
+   * A share card for this page other than its own (1200×630), for example a static file
+   * `{ path: "/source/…/index.png", alt: "Sharadox" }`, used for Open Graph and Twitter alike, its type taken from
+   * its extension (`.png`, `.jpg`, `.jpeg`, `.webp`). By default the page's own card,
+   * `/source/share-card/<locale><path>/index.png` (`shareCardPath`), which the site draws with `shareCardRoute`.
    */
   image?: { path: string; alt: string };
   /** False keeps the page out of search engines (previews, demos). True by default. */

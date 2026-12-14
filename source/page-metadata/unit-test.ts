@@ -88,14 +88,14 @@ describe("pageMetadata", () => {
     ]);
   });
 
-  test("points the home page's share cards at its own language's card files", () => {
-    const metadata = pageMetadata({ ...base, locale: "pt" });
-    expect(metadata.openGraph).toMatchObject({
-      images: [{ url: "/pt/opengraph-image", width: 1200, height: 630, alt: "Sharadox", type: "image/png" }],
-    });
-    expect(metadata.twitter).toMatchObject({
-      images: [{ url: "/pt/twitter-image", width: 1200, height: 630, alt: "Sharadox", type: "image/png" }],
-    });
+  test("points a page's share cards at its own card, in its language, its alt text the page's title", () => {
+    const card = (url: string, alt: string) => ({ url, width: 1200, height: 630, alt, type: "image/png" });
+    const home = pageMetadata({ ...base, locale: "pt" });
+    expect(home.openGraph).toMatchObject({ images: [card("/source/share-card/pt/index.png", "Sharadox · Simple")] });
+    expect(home.twitter).toMatchObject({ images: [card("/source/share-card/pt/index.png", "Sharadox · Simple")] });
+    const privacy = pageMetadata({ ...base, locale: "en", path: "/privacy", title: "Privacy" });
+    expect(privacy.openGraph).toMatchObject({ images: [card("/source/share-card/en/privacy/index.png", "Privacy")] });
+    expect(privacy.twitter).toMatchObject({ images: [card("/source/share-card/en/privacy/index.png", "Privacy")] });
   });
 
   test("bases every address on the branch's own domain on a preview", () => {

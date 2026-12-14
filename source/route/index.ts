@@ -3,12 +3,14 @@ import { join } from "node:path";
 import { notFound } from "next/navigation";
 import { branchAddress } from "@sharadox/metadata-web-library/branch-address";
 import { securityText } from "@sharadox/metadata-web-library/security-text";
+import { shareCardPagePath } from "@sharadox/metadata-web-library/share-card";
 import { SHARE_IMAGE_SIZE } from "@sharadox/metadata-web-library/share-image";
 import { isSocialImageName, SOCIAL_IMAGES } from "@sharadox/metadata-web-library/social-image";
 import type {
   LocalizedShareImageOptions,
   RouteContext,
   SecurityTextRouteOptions,
+  ShareCardRouteOptions,
   SocialImageRouteOptions,
 } from "@sharadox/metadata-web-library/route/type";
 
@@ -50,6 +52,51 @@ export function socialImageRoute<Locale extends string>({ locales, render }: Soc
       const { locale, name } = await params;
       if (!isSocialImageName(name)) notFound();
       return render({ locale: locale as Locale, name });
+    },
+  };
+}
+
+/**
+ * Every page's own share card, `/source/share-card/<locale><path>/index.png` (`shareCardPath`), the address
+ * `pageMetadata` names as the page's Open Graph and Twitter image: each page in `pages` in each language, drawn with
+ * its title at build time (1200×630). Serve it from `src/app/source/share-card/[locale]/[...path]/route.ts`; add
+ * `dynamic = "force-static"` and `dynamicParams = false` there. With Cache Components (which refuses those settings),
+ * draw the card's bytes in a `"use cache"` function with `cacheLife("max")` instead, or reading its files keeps the
+ * route dynamic (README). Other pages and languages are not found.
+ *
+ * @example
+ * export const dynamic = "force-static";
+ * export const dynamicParams = false;
+ * export const { GET, generateStaticParams } = shareCardRoute({
+ *   locales: LOCALES,
+ *   pages: (locale) => [{ path: "" }, { path: "/privacy", title: translate(PRIVACY.title, locale) }],
+ *   render: renderShareImage,
+ * });
+ */
+export function shareCardRoute<Locale extends string>({ locales, pages, render }: ShareCardRouteOptions<Locale>) {
+  const isLocale = (locale: string): locale is Locale =>
+    locales.staticParams().some((parameters) => parameters.locale === locale);
+  return {
+    generateStaticParams: async () =>
+      (
+        await Promise.all(
+          locales.staticParams().map(async ({ locale }) =>
+            (await pages(locale as Locale)).map((page) => ({
+              locale,
+              path: [...page.path.split("/").filter(Boolean), "index.png"],
+            })),
+          ),
+        )
+      ).flat(),
+    async GET(_request: Request, { params }: RouteContext<{ locale: string; path: string[] }>) {
+      const { locale, path } = await params;
+      const pagePath = shareCardPagePath(path);
+      const page =
+        pagePath !== undefined && isLocale(locale)
+          ? (await pages(locale)).find((candidate) => candidate.path === pagePath)
+          : undefined;
+      if (!page) notFound();
+      return render({ ...page, locale: locale as Locale, ...SHARE_IMAGE_SIZE });
     },
   };
 }

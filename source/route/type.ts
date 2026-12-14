@@ -1,4 +1,5 @@
 import type { SecurityTextOptions } from "@sharadox/metadata-web-library/security-text/type";
+import type { ShareCardPage } from "@sharadox/metadata-web-library/share-card/type";
 import type { SocialImageName } from "@sharadox/metadata-web-library/social-image";
 
 /** A site's languages, as `defineLocales` gives them. */
@@ -26,4 +27,12 @@ export interface LocalizedShareImageOptions<Locale extends string> {
   alt: string;
   /** Draws the share image in one language at the given size. */
   render(options: { locale: Locale; width: number; height: number }): Response | Promise<Response>;
+}
+
+export interface ShareCardRouteOptions<Locale extends string> {
+  locales: RouteLocales;
+  /** Every page with its own card in a language (at least every page in the sitemap), with its title there. */
+  pages(locale: Locale): readonly ShareCardPage[] | Promise<readonly ShareCardPage[]>;
+  /** Draws one page's card in one language at the given size; a page without a title gets the brand's own card. */
+  render(options: ShareCardPage & { locale: Locale; width: number; height: number }): Response | Promise<Response>;
 }

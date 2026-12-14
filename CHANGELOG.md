@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/metadata-web-library`, newest first.
 
+## 0.13.0
+
+Every page has its own share card: pageMetadata names /source/share-card/<locale><path>/index.png (its alt text the page's title), shareCardRoute draws each page's card with its title at build time, and shareCardRedirects leads the old /<locale>/opengraph-image and twitter-image to the home page's card (307).
+
 ## 0.12.0
 
 `branch-address`: every address is the deployment's own branch's (`development.<domain>`, `<feature>.development.<domain>`), never a preview's `*.vercel.app`: page metadata (base, authors, canonical, Open Graph and Twitter), the sitemap, robots and security.txt use it, and page metadata names the locale's `opengraph-image` and `twitter-image` files itself by default.
