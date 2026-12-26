@@ -1,4 +1,5 @@
 import type { SecurityTextOptions } from "@sharadox/metadata-web-library/security-text/type";
+import type { ShareCardPage } from "@sharadox/metadata-web-library/share-card/type";
 import type { SocialImageName } from "@sharadox/metadata-web-library/social-image";
 
 /** A site's languages, as `defineLocales` gives them. */
@@ -26,4 +27,24 @@ export interface LocalizedShareImageOptions<Locale extends string> {
   alt: string;
   /** Draws the share image in one language at the given size. */
   render(options: { locale: Locale; width: number; height: number }): Response | Promise<Response>;
+}
+
+export interface PageShareImageOptions<Locale extends string> {
+  /** The site's languages, as `defineLocales` gives them; the alt text is in the default one. */
+  locales: RouteLocales & { defaultLocale: string };
+  /** Every page of the site in a language, with its title there (`sitePages`). */
+  pages(locale: Locale): readonly ShareCardPage[];
+  /**
+   * The segment's address after the locale, as its folder names it: "/privacy", "" for the home page, and with its
+   * dynamic segments in brackets, "/portfolio/[project]", for one card per page under it.
+   */
+  path: string;
+  /**
+   * What the card shows, for those who can't see it. Next.js takes one alt text per file, for every language and
+   * every page under a dynamic segment: by default the page's title in the default language; required for a page
+   * without a title (the home page) and for a dynamic segment.
+   */
+  alt?: string;
+  /** Draws one page's card in one language at the given size; a page without a title gets the brand's own card. */
+  render(options: ShareCardPage & { locale: Locale; width: number; height: number }): Response | Promise<Response>;
 }

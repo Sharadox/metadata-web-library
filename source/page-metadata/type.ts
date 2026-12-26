@@ -3,7 +3,10 @@ import type { Locales } from "@sharadox/internationalization-web-library/locale/
 export interface PageMetadataOptions<Locale extends string> {
   /** The site's name, for example "Sharadox". */
   name: string;
-  /** The public address without a trailing slash, for example "https://sharadox.com". */
+  /**
+   * The production address without a trailing slash, for example "https://sharadox.com"; previews of development
+   * and its features use their branch's own (`branchAddress`).
+   */
   url: string;
   /** The site's locales (from `defineLocales`). */
   locales: Locales<Locale>;
@@ -19,8 +22,10 @@ export interface PageMetadataOptions<Locale extends string> {
   titleTemplate?: string;
   keywords?: readonly string[];
   /**
-   * The share card for this page, for example `{ path: "/en/opengraph-image", alt: "Sharadox" }`. Pages below the one
-   * that holds the card files need it: their own metadata would otherwise leave them without a share image.
+   * A share card for this page other than the one Next.js names from its segment's `opengraph-image` file
+   * (`pageShareImage`), for example a static 1200×630 file `{ path: "/source/…/index.png", alt: "Sharadox" }`, used
+   * for Open Graph and Twitter alike, its type taken from its extension (`.png`, `.jpg`, `.jpeg`, `.webp`). It hides
+   * the segment's own files.
    */
   image?: { path: string; alt: string };
   /** False keeps the page out of search engines (previews, demos). True by default. */

@@ -1,11 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { notFound } from "next/navigation";
+import { branchAddress } from "@sharadox/metadata-web-library/branch-address";
 import { securityText } from "@sharadox/metadata-web-library/security-text";
 import { SHARE_IMAGE_SIZE } from "@sharadox/metadata-web-library/share-image";
 import { isSocialImageName, SOCIAL_IMAGES } from "@sharadox/metadata-web-library/social-image";
 import type {
   LocalizedShareImageOptions,
+  PageShareImageOptions,
   RouteContext,
   SecurityTextRouteOptions,
   SocialImageRouteOptions,
@@ -31,9 +33,9 @@ export function fileRoute(path: string, contentType = "text/markdown; charset=ut
   return textRoute(() => readFile(join(process.cwd(), path), "utf8"), contentType);
 }
 
-/** The `/.well-known/security.txt` (RFC 9116), renewed for a year with every build. */
+/** The `/.well-known/security.txt` (RFC 9116), renewed for a year with every build, at the branch's own address. */
 export function securityTextRoute({ url, ...options }: SecurityTextRouteOptions) {
-  return textRoute(() => securityText({ ...options, canonical: `${url}/.well-known/security.txt` }));
+  return textRoute(() => securityText({ ...options, canonical: `${branchAddress(url)}/.well-known/security.txt` }));
 }
 
 /**
@@ -49,6 +51,82 @@ export function socialImageRoute<Locale extends string>({ locales, render }: Soc
       const { locale, name } = await params;
       if (!isSocialImageName(name)) notFound();
       return render({ locale: locale as Locale, name });
+    },
+  };
+}
+
+/** A dynamic segment of a page's address, `[project]`: its name. */
+const DYNAMIC_SEGMENT = /^\[([^\]]+)\]$/;
+
+/**
+ * The parameters an address fills a segment's path with (`/portfolio/[project]` and `/portfolio/house` give
+ * `{ project: "house" }`), or undefined when it isn't one of its pages.
+ */
+function segmentParameters(path: string, address: string): Record<string, string> | undefined {
+  const segments = path.split("/");
+  const parts = address.split("/");
+  if (parts.length !== segments.length) return undefined;
+  const parameters: Record<string, string> = {};
+  for (const [index, segment] of segments.entries()) {
+    const name = DYNAMIC_SEGMENT.exec(segment)?.[1];
+    if (name) parameters[name] = parts[index]!;
+    else if (segment !== parts[index]) return undefined;
+  }
+  return parameters;
+}
+
+/**
+ * A page's own share card, the Next.js way: everything one segment's `opengraph-image.tsx` exports (its size, type
+ * and alt text, the languages and pages to draw at build time, and the image), so that Next.js names the card in the
+ * page's `og:image` and `twitter:image` itself (Twitter takes the Open Graph card when the segment has no
+ * `twitter-image`). Each language's card shows the page's title there; a segment with a dynamic part
+ * (`/portfolio/[project]`) draws one card per page under it. Next.js takes one alt text per file: the page's title in
+ * the default language unless `alt` is given (which a page without a title and a dynamic segment need). Pages and
+ * languages the site doesn't have are not found. With Cache Components, pass a `render` that draws the card's bytes
+ * in a `"use cache"` function with `cacheLife("max")`, or reading its fonts keeps the image from being prerendered.
+ *
+ * @example
+ * // src/app/[locale]/privacy/opengraph-image.tsx
+ * const card = pageShareImage({ locales: LOCALES, pages: sitePages, render: renderShareImage, path: "/privacy" });
+ * export const { size, contentType, alt, generateStaticParams } = card;
+ * export default card.image;
+ * // src/app/[locale]/twitter-image.tsx, where a segment needs its own (the old /<locale>/twitter-image address)
+ * export { size, contentType, alt, generateStaticParams, default } from "./opengraph-image";
+ */
+export function pageShareImage<Locale extends string>({
+  locales,
+  pages,
+  path,
+  alt,
+  render,
+}: PageShareImageOptions<Locale>) {
+  const isLocale = (locale: string): locale is Locale =>
+    locales.staticParams().some((parameters) => parameters.locale === locale);
+  const isDynamic = path.split("/").some((segment) => DYNAMIC_SEGMENT.test(segment));
+  const text =
+    alt ?? (isDynamic ? undefined : pages(locales.defaultLocale as Locale).find((page) => page.path === path)?.title);
+  if (text === undefined) throw new Error(`The share image of "${path}" needs an alt text`);
+  return {
+    size: SHARE_IMAGE_SIZE,
+    contentType: "image/png" as const,
+    alt: text,
+    generateStaticParams: async () =>
+      locales.staticParams().flatMap(({ locale }) =>
+        pages(locale as Locale).flatMap((page) => {
+          const parameters = segmentParameters(path, page.path);
+          return parameters ? [{ locale, ...parameters }] : [];
+        }),
+      ),
+    async image({ params }: RouteContext<{ locale: string } & Record<string, string>>) {
+      const { locale, ...parameters } = await params;
+      const page = isLocale(locale)
+        ? pages(locale).find((candidate) => {
+            const filled = segmentParameters(path, candidate.path);
+            return filled && Object.entries(filled).every(([name, value]) => parameters[name] === value);
+          })
+        : undefined;
+      if (!page) notFound();
+      return render({ ...page, locale: locale as Locale, ...SHARE_IMAGE_SIZE });
     },
   };
 }

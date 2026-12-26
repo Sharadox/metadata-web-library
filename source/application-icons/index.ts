@@ -3,7 +3,7 @@ import type {
   ApplicationIconFile,
   ApplicationIconOptions,
 } from "@sharadox/metadata-web-library/application-icons/type";
-import type { RenderSvg } from "@sharadox/metadata-web-library/render-svg/type";
+import type { RenderSvg } from "@sharadox/metadata-web-library/svg-render/type";
 
 /**
  * The mark's share of the icon's side. With the mark inside the middle half, it stays clear of every mask: circles,
@@ -69,8 +69,10 @@ export function withoutBackground(svg: string) {
  *
  * - `src/app/favicon.ico` (16, 32 and 48 pixels)
  * - `src/app/apple-icon.png` (180 pixels, the home screen icon on iPhone and iPad)
- * - `public/icon-192.png`, `public/icon-512.png` and `public/icon-maskable-512.png` (the web app manifest's icons)
- * - `public/profile-picture.png` (1080 pixels, for social profiles, so the same image shows everywhere)
+ * - `public/source/application-icon/192x192.png` and `512x512.png` (the web app manifest's icons; the 512 one is also
+ *   its maskable icon, since the mark sits inside the safe zone), served at `/source/application-icon/…`
+ * - `public/source/application-icon/index.png` (1080 pixels, the profile picture for social profiles and the
+ *   JSON-LD logo, so the same image shows everywhere)
  *
  * Throws an `ApplicationIconError` when the master isn't square or the mark isn't half of its side.
  *
@@ -96,10 +98,10 @@ export function applicationIconFiles(
   return [
     { path: "src/app/favicon.ico", contents: icoFile([16, 32, 48].map((size) => ({ size, png: png(size) }))) },
     { path: "src/app/apple-icon.png", contents: png(180) },
-    { path: "public/icon-192.png", contents: png(192) },
-    { path: "public/icon-512.png", contents: png(512) },
-    // The mark already sits inside the maskable safe zone, so the maskable icon is the same picture.
-    { path: "public/icon-maskable-512.png", contents: png(512) },
-    { path: "public/profile-picture.png", contents: png(1080) },
+    // The site's static files live in public/source/, named like a brand library's generated icons. The mark already
+    // sits inside the maskable safe zone, so the manifest's maskable icon is the same 512-pixel picture.
+    { path: "public/source/application-icon/192x192.png", contents: png(192) },
+    { path: "public/source/application-icon/512x512.png", contents: png(512) },
+    { path: "public/source/application-icon/index.png", contents: png(1080) },
   ];
 }
