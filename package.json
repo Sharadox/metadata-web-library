@@ -61,11 +61,11 @@
   "homepage": "https://github.com/Sharadox/metadata-web-library#readme",
   "devDependencies": {
     "@resvg/resvg-js": "2.6.2",
-    "@sharadox/es-lint-configuration-web-library": "^0.1.3",
-    "@sharadox/prettier-configuration-web-library": "^0.1.2",
-    "@sharadox/turborepo-configuration-web-library": "^0.1.4",
-    "@sharadox/type-script-configuration-web-library": "^0.2.3",
-    "@sharadox/vitest-configuration-web-library": "^0.2.1",
+    "@sharadox/es-lint-configuration-web-library": "^0.1.4",
+    "@sharadox/prettier-configuration-web-library": "^0.1.3",
+    "@sharadox/turborepo-configuration-web-library": "^0.1.5",
+    "@sharadox/type-script-configuration-web-library": "^0.2.4",
+    "@sharadox/vitest-configuration-web-library": "^0.2.2",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.6",
@@ -85,8 +85,8 @@
     "vitest": "^5.1.1"
   },
   "dependencies": {
-    "@sharadox/internationalization-web-library": "0.5.1-development.71",
-    "@sharadox/web-library": "0.12.1-development.75"
+    "@sharadox/internationalization-web-library": "^0.5.1",
+    "@sharadox/web-library": "^0.12.1"
   },
   "peerDependencies": {
     "@resvg/resvg-js": ">=2",
