@@ -51,7 +51,8 @@ export default () => webManifest({ name: "Sharadox", backgroundColor: "#000000",
 Share cards are Next.js's own file metadata: each page's segment has an `opengraph-image.tsx`, and Next.js names it in
 the page's `og:image` and `twitter:image` itself (`/<locale><path>/opengraph-image?<hash>`; Twitter takes the Open
 Graph card when the segment has no `twitter-image`). `pageShareImage` gives everything the file exports: its size,
-type and alt text, the languages (and the pages under a dynamic segment) to draw at build time, and the image, drawn
+type and alt text, the languages (and the pages under a dynamic segment, or under a catch-all one last,
+`/documentation/[...module]`, however deep) to draw at build time, and the image, drawn
 from the site's list of pages with each page's title in each language and the brand's design:
 
 ```tsx

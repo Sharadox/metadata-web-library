@@ -57,30 +57,42 @@ export function socialImageRoute<Locale extends string>({ locales, render }: Soc
 
 /** A dynamic segment of a page's address, `[project]`: its name. */
 const DYNAMIC_SEGMENT = /^\[([^\]]+)\]$/;
+/** A catch-all segment, `[...module]`, last in the address: its name. */
+const CATCH_ALL_SEGMENT = /^\[\.\.\.([^\]]+)\]$/;
+
+/** A segment's parameters: a part of the address each, a catch-all's every part left. */
+type SegmentParameters = Record<string, string | string[]>;
 
 /**
  * The parameters an address fills a segment's path with (`/portfolio/[project]` and `/portfolio/house` give
- * `{ project: "house" }`), or undefined when it isn't one of its pages.
+ * `{ project: "house" }`; `/documentation/[...module]` and `/documentation/component/logo` give
+ * `{ module: ["component", "logo"] }`, at least one part), or undefined when it isn't one of its pages.
  */
-function segmentParameters(path: string, address: string): Record<string, string> | undefined {
+function segmentParameters(path: string, address: string): SegmentParameters | undefined {
   const segments = path.split("/");
   const parts = address.split("/");
-  if (parts.length !== segments.length) return undefined;
-  const parameters: Record<string, string> = {};
+  const catchAll = CATCH_ALL_SEGMENT.exec(segments.at(-1)!)?.[1];
+  if (catchAll ? parts.length < segments.length : parts.length !== segments.length) return undefined;
+  const parameters: SegmentParameters = {};
   for (const [index, segment] of segments.entries()) {
     const name = DYNAMIC_SEGMENT.exec(segment)?.[1];
-    if (name) parameters[name] = parts[index]!;
+    if (catchAll && index === segments.length - 1) parameters[catchAll] = parts.slice(index);
+    else if (name) parameters[name] = parts[index]!;
     else if (segment !== parts[index]) return undefined;
   }
   return parameters;
 }
+
+/** Whether two parameters are the same: a part, or every part of a catch-all. */
+const sameParameter = (first: string | string[] | undefined, second: string | string[]) =>
+  [first].flat().join("/") === [second].flat().join("/");
 
 /**
  * A page's own share card, the Next.js way: everything one segment's `opengraph-image.tsx` exports (its size, type
  * and alt text, the languages and pages to draw at build time, and the image), so that Next.js names the card in the
  * page's `og:image` and `twitter:image` itself (Twitter takes the Open Graph card when the segment has no
  * `twitter-image`). Each language's card shows the page's title there; a segment with a dynamic part
- * (`/portfolio/[project]`) draws one card per page under it. Next.js takes one alt text per file: the page's title in
+ * (`/portfolio/[project]`, or a catch-all last, `/documentation/[...module]`) draws one card per page under it. Next.js takes one alt text per file: the page's title in
  * the default language unless `alt` is given (which a page without a title and a dynamic segment need). Pages and
  * languages the site doesn't have are not found. With Cache Components, pass a `render` that draws the card's bytes
  * in a `"use cache"` function with `cacheLife("max")`, or reading its fonts keeps the image from being prerendered.
@@ -117,12 +129,12 @@ export function pageShareImage<Locale extends string>({
           return parameters ? [{ locale, ...parameters }] : [];
         }),
       ),
-    async image({ params }: RouteContext<{ locale: string } & Record<string, string>>) {
+    async image({ params }: RouteContext<{ locale: string } & SegmentParameters>) {
       const { locale, ...parameters } = await params;
       const page = isLocale(locale)
         ? pages(locale).find((candidate) => {
             const filled = segmentParameters(path, candidate.path);
-            return filled && Object.entries(filled).every(([name, value]) => parameters[name] === value);
+            return filled && Object.entries(filled).every(([name, value]) => sameParameter(parameters[name], value));
           })
         : undefined;
       if (!page) notFound();

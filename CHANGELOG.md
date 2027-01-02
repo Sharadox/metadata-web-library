@@ -2,6 +2,10 @@
 
 What changed in each version of `@sharadox/metadata-web-library`, newest first.
 
+## 0.13.2
+
+pageShareImage draws the pages under a catch-all segment last in the path (/documentation/[...module]), however deep, its parameter every part left.
+
 ## 0.13.1
 
 Uses the newest development builds (web-library 0.12.1-development.75 and the libraries below it), so the Luis Pires Decor sites install one copy of each.

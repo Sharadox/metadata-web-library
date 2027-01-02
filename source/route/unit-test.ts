@@ -89,6 +89,8 @@ describe("pageShareImage", () => {
     { path: "/portfolio/house", title: "House" },
     { path: "/portfolio/shop", title: "Shop" },
     { path: "/services/shop", title: "Shop Services" },
+    { path: "/documentation/icon", title: "Icon" },
+    { path: "/documentation/component/about/feed", title: "Feed" },
   ];
   const render = vi.fn(
     ({ locale, path, title, width, height }) => new Response(`${locale} ${path || "/"} ${title} ${width}×${height}`),
@@ -142,6 +144,31 @@ describe("pageShareImage", () => {
       "pt /portfolio/shop Shop 1200×630",
     );
     await expect(image.image(context({ locale: "pt", project: "boat" }))).rejects.toThrow("not found");
+  });
+
+  test("draws one card per page of a catch-all segment, however deep, its parameter every part left", async () => {
+    const image = pageShareImage({
+      locales: localesWithDefault,
+      pages,
+      render,
+      path: "/documentation/[...module]",
+      alt: "Documentation",
+    });
+    expect(await image.generateStaticParams()).toEqual([
+      { locale: "en", module: ["icon"] },
+      { locale: "en", module: ["component", "about", "feed"] },
+      { locale: "pt", module: ["icon"] },
+      { locale: "pt", module: ["component", "about", "feed"] },
+    ]);
+    expect(await (await image.image(context({ locale: "en", module: ["component", "about", "feed"] }))).text()).toBe(
+      "en /documentation/component/about/feed Feed 1200×630",
+    );
+    await expect(image.image(context({ locale: "en", module: ["component", "about"] }))).rejects.toThrow("not found");
+    // A catch-all matches at least one part: the segment's own address isn't one of its pages.
+    const root = pageShareImage({ locales: localesWithDefault, pages, render, path: "/[...page]", alt: "Any" });
+    expect(
+      (await root.generateStaticParams()).map((parameters) => (parameters as Record<string, unknown>).page),
+    ).not.toContainEqual([""]);
   });
 
   test("refuses languages the site doesn't have", async () => {
