@@ -28,6 +28,17 @@ test("keeps the site's address in production, outside Vercel and on branches tha
     );
 });
 
+test("a local test server given a preview build's target and branch, with no Vercel marker, names the branch too", () => {
+  // The shared Playwright configuration gives the server VERCEL_TARGET_ENV, never VERCEL_ENV (a test-route gate marker),
+  // so pages drawn on request carry the same address as the build's prerendered ones.
+  expect(
+    branchAddress("https://sharadox.com", { VERCEL_TARGET_ENV: "preview", VERCEL_GIT_COMMIT_REF: "menu.development" }),
+  ).toBe("https://menu.development.sharadox.com");
+  expect(branchAddress("https://sharadox.com", { VERCEL_TARGET_ENV: "production", VERCEL_ENV: "preview" })).toBe(
+    "https://sharadox.com",
+  );
+});
+
 test("reads the process's environment by default", () => {
   vi.stubEnv("VERCEL_ENV", "preview");
   vi.stubEnv("VERCEL_GIT_COMMIT_REF", "development");
