@@ -1,20 +1,238 @@
 # @sharadox/metadata-web-library
 
-> SEO/share/install metadata for Next.js App Router sites, built on @sharadox/internationalization-web-library locales.
+> Everything search engines, share cards and installation need: page metadata, sitemaps, robots rules, web app manifests, app icons from one master, JSON-LD structured data and share images for Next.js.
 
-- `/page-metadata` pageMetadata({ name, url, locales, locale, title, description, path?, titleTemplate? = "%s · name" (shared SEPARATOR), keywords?, indexable? = true, image? { path, alt } (another share card for Open Graph and Twitter, 1200×630, its type from its extension, such as a static file under /source/; it hides the segment's opengraph-image file; by default no images, so Next.js names the segment's opengraph-image file from pageShareImage) }) → Metadata (on a Vercel preview it sets VERCEL_BRANCH_URL to the branch's own host, as Next.js names file images there whatever metadataBase says; metadataBase = branchAddress(url), title template, canonical, hreflang alternates incl. x-default, openGraph with locale/alternateLocale, twitter summary_large_image, robots, formatDetection, publisher, appleWebApp title)
-- `/branch-address` branchAddress(url, environment? = process.env) → the deployment's own branch address: url in production and outside Vercel; on a preview (VERCEL_ENV) of `development` or `<feature>.development` (VERCEL_GIT_COMMIT_REF), the branch before the host (https://development.sharadox.com, https://<feature>.development.account.example.com). pageMetadata, localizedSitemap, robots and securityTextRoute use it
-- `/sitemap` localizedSitemap({ url, locales, paths? = [""], priority?, otherPriority?, changeFrequency? = "monthly", lastModified? })
-- `/robots` robots({ url, indexable })
-- `/manifest` webManifest({ name, shortName?, description?, id? = "/", startUrl? = "/", backgroundColor, themeColor, icons? = DEFAULT_ICONS }) → standalone, online-only
-- `/structured-data` <StructuredData data /> ; `/structured-data-graph` structuredDataGraph(...nodes)
-- `/share-image` shareImage(jsx, { width?, height?, fonts? }) → ImageResponse; SHARE_IMAGE_SIZE 1200x630
-- `/share-card/type` ShareCardPage { path, title?, description? } (a page and what its card says; no title: the brand's own card)
-- `/application-icons` applicationIconFiles(svg, render, { tolerance? = 0.02 }) → files from one master (src/app/icon.svg: square, full-bleed background, mark centered at MARK_SHARE = 50% of the side): src/app/favicon.ico (16/32/48), src/app/apple-icon.png (180), public/source/application-icon/192x192.png, 512x512.png (also the manifest's maskable icon: the mark is in the safe zone), index.png (1080, the profile picture and JSON-LD logo); a site's static files live in public/source/ (served at /source/…); throws ApplicationIconError when not square or the mark isn't 50%. A textured background (photo, texture) goes in an element with id="background" (BACKGROUND_ID), left out while measuring (withoutBackground). Command: `application-icon-build [master]` (its old name `application-icons` still runs it) (needs @resvg/resvg-js)
-- `/social-image` SOCIAL_IMAGES { "landscape.png" 1920×1080, "portrait.png" 1080×1920, "landscape-headline.png", "portrait-headline.png" (with the site's headline), "background-landscape.png" 1920×1080, "background-portrait.png" 1080×1920, "background-square.png" 1080×1080 (nothing on them), "email-card.png (768×432, shown at display 256×144)" 256×144 with 12 px corners; each { width, height, mark, headline, radius } }, socialImageScale(image) (shorter side / 1080), socialMarkSize({ width, height }) (half the shorter side, SOCIAL_MARK_SHARE), isSocialImageName(name). Sites draw them with shareImage and serve them at /<locale>/social/<name>
-- `/svg-render` renderSvg(svg, size) → { size, png, pixels } ; `/ico` icoFile([{ size, png }]) → .ico bytes
-- Peer deps: next, react, optional @resvg/resvg-js (app icons). License: Sharadox Open Source License 0.3.0
-- `/llms-text` llmsText({ title, summary, details?, sections: [{ title, lines, style?: "list" | "numbered" | "plain" }] }) → Markdown llms.txt
-- `/security-text` securityText({ contact (string or list), canonical, expires? = build + 1 year, preferredLanguages?, policy? }) → RFC 9116 text for /.well-known/security.txt
-- Changes by version: CHANGELOG.md (in the package)
-- `/route` route handlers for a site's files (segment settings like `dynamic` stay literal in the route file): textRoute(text, contentType?) → { GET } (llms.txt); fileRoute(path, contentType? = markdown) → { GET } (LICENSE.md from the application's folder); securityTextRoute({ url, contact, preferredLanguages?, … }) → { GET }; socialImageRoute({ locales, render }) → { GET, generateStaticParams } (every SOCIAL_IMAGES name in every language; 404 for others); pageShareImage({ locales (with defaultLocale), pages(locale) → ShareCardPage[], path ("" home, "/privacy", "/portfolio/[project]" for a dynamic segment, "/documentation/[...module]" for a catch-all last: its parameter every part left, at least one), alt? (default: the page's title in the default language; required for a page without a title and for a dynamic segment, as Next.js takes one alt per file), render({ locale, path, title?, description?, width, height }) }) → { size, contentType, alt, generateStaticParams, image } for a page segment's opengraph-image.tsx (export the first four, export default image; Next.js names it in og:image and twitter:image itself, /<locale><path>/opengraph-image?<hash>; every page needs its own file; the home segment's twitter-image.tsx re-exports it; with Cache Components draw the bytes in a "use cache" + cacheLife("max") function; 404 for other pages and languages); localizedShareImage({ locales, alt, render }) → { size, contentType, alt, generateStaticParams, image } for [locale]/opengraph-image and twitter-image (one card per language, the older way)
+Full documentation: https://sharadox.com/en/documentation/metadata-web-library
+
+Everything search engines, share cards and installation need from a Next.js site, built from a few facts about it.
+
+- **Page metadata:** title and template, description, canonical address, hreflang alternates, Open Graph with locales, a large Twitter card, robots rules.
+- **Search engine routes:** a localized sitemap with alternates, and robots rules.
+- **Installation:** a web app manifest for an installable, online-only site (stable id, standalone window, icons including maskable).
+- **App icons:** every icon a site needs (favicon, home screen, manifest, maskable, profile picture) made from one master.
+- **Structured data:** JSON-LD rendered safely, and a graph helper to link several nodes.
+- **Share cards:** one Open Graph and Twitter card per page and language, with the page's own title, rendered from JSX with your fonts at build time.
+
+## Use
+
+```ts
+// src/app/[locale]/layout.tsx
+import { pageMetadata } from "@sharadox/metadata-web-library/page-metadata";
+
+export async function generateMetadata({ params }) {
+  const { locale } = await params;
+  return pageMetadata({
+    name: "Sharadox",
+    url: "https://sharadox.com",
+    locales: LOCALES,
+    locale,
+    title: "Sharadox · Technologies that simplify the world",
+    description: "…",
+    titleTemplate: "%s · Sharadox",
+  });
+}
+```
+
+```ts
+// src/app/sitemap.ts, robots.ts, manifest.ts
+export default () => localizedSitemap({ url: "https://sharadox.com", locales: LOCALES, otherPriority: 0.9 });
+export default () => robots({ url: "https://sharadox.com", indexable: true });
+export default () => webManifest({ name: "Sharadox", backgroundColor: "#000000", themeColor: "#000000" });
+```
+
+```tsx
+<StructuredData data={structuredDataGraph(organization, website)} />
+```
+
+### A share card for every page
+
+Share cards are Next.js's own file metadata: each page's segment has an `opengraph-image.tsx`, and Next.js names it in
+the page's `og:image` and `twitter:image` itself (`/<locale><path>/opengraph-image?<hash>`; Twitter takes the Open
+Graph card when the segment has no `twitter-image`). `pageShareImage` gives everything the file exports: its size,
+type and alt text, the languages (and the pages under a dynamic segment, or under a catch-all one last,
+`/documentation/[...module]`, however deep) to draw at build time, and the image, drawn
+from the site's list of pages with each page's title in each language and the brand's design:
+
+```tsx
+// src/app/[locale]/privacy/opengraph-image.tsx
+const card = pageShareImage({ locales: LOCALES, pages: sitePages, render: renderShareImage, path: "/privacy" });
+export const { size, contentType, alt, generateStaticParams } = card;
+export default card.image;
+```
+
+- `pages(locale)` lists every page with its title and description in that language; a page without a title (the home
+  page) gets the brand's own card.
+- `path` is the segment's address after the locale: `""` for the home page, and a dynamic segment in brackets,
+  `"/portfolio/[project]"`, draws one card for each page under it.
+- Next.js takes one alt text per file, the same in every language and for every page under a dynamic segment: the
+  page's title in the default language, or `alt` (which the home page and a dynamic segment must give).
+- Every page needs its own file, or it shows the card of the nearest segment above it that has one.
+- The home segment keeps a `twitter-image.tsx` too, so the address `/<locale>/twitter-image` keeps working:
+  `export { size, contentType, alt, generateStaticParams, default } from "./opengraph-image";`.
+- `pageMetadata` names no image unless given `image`, which would hide the segment's file. On a Vercel preview it
+  points `VERCEL_BRANCH_URL` at the branch's own domain, as Next.js names these files there whatever `metadataBase`
+  says (a `*.vercel.app` address otherwise).
+
+With Cache Components (`cacheComponents: true`), a `render` that reads files (fonts, brand pictures) keeps the image
+from being prerendered. Draw the card's bytes in a cached function, and it is prerendered at build like the rest:
+
+```tsx
+async function drawCard(options: Parameters<typeof renderShareImage>[0]) {
+  "use cache";
+  cacheLife("max");
+  return new Uint8Array(await (await renderShareImage(options)).arrayBuffer());
+}
+const card = pageShareImage({
+  locales: LOCALES,
+  pages: sitePages,
+  path: "/privacy",
+  render: async (options) => new Response(await drawCard(options), { headers: { "content-type": "image/png" } }),
+});
+```
+
+## App icons
+
+One master makes every icon. It is `src/app/icon.svg`, which Next.js also serves as the SVG favicon:
+
+- a square `viewBox`
+- a full-bleed background (no rounded corners; each platform applies its own mask). A background that isn't one flat color (a texture, a photo) goes in an element with `id="background"`, which is left out while the mark is measured
+- the mark centered, its larger side **half** of the icon's side
+
+With the mark in the middle half, it stays clear of every mask (circles, rounded squares, and the maskable safe zone, a circle 80% wide), so the same picture serves as the favicon, the home screen icon, the maskable icon and the social profile picture.
+
+```sh
+pnpm add -D @resvg/resvg-js
+pnpm exec application-icon-build    # or: application-icon-build path/to/master.svg
+```
+
+`application-icons`, the command's old name, still runs it while sites' scripts call it by that name.
+
+The command checks the master (square, mark at 50% ± 2%) and writes:
+
+| File                                         | Size             | Used for                                                                                           |
+| -------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------- |
+| `src/app/favicon.ico`                        | 16, 32 and 48 px | Browser tabs, bookmarks, Windows                                                                   |
+| `src/app/apple-icon.png`                     | 180 px           | iPhone and iPad home screens                                                                       |
+| `public/source/application-icon/192x192.png` | 192 px           | Web app manifest (`DEFAULT_ICONS`)                                                                 |
+| `public/source/application-icon/512x512.png` | 512 px           | Web app manifest, install dialogs, Android adaptive icons (maskable: the mark is in the safe zone) |
+| `public/source/application-icon/index.png`   | 1080 px          | Profile picture for social profiles and the JSON-LD logo, so the same image shows everywhere       |
+
+Commit the files; builds don't run the command. Run it again whenever the master changes.
+
+## Install
+
+```sh
+pnpm add -D @sharadox/metadata-web-library
+```
+
+## API
+
+Each export in a line: its signature and the first sentence of its JSDoc. Its properties, examples and the rest of its words: https://sharadox.com/en/documentation/metadata-web-library.
+
+### `@sharadox/metadata-web-library/application-icons`
+
+- `MARK_SHARE: 0.5`: The mark's share of the icon's side.
+- `MASTER_PATH: "src/app/icon.svg"`: Where the master lives: `src/app/icon.svg`, which Next.js also serves as the SVG favicon.
+- `BACKGROUND_ID: "background"`: A background that isn't one flat color (a photo, a texture) goes in an element with this id; it's left out while the mark is measured.
+- `class ApplicationIconError extends Error`: Why a master can't make an application icon set.
+- `markShare(pixels: Uint8Array, size: number): number`: The mark's share of a square image's side: the larger side of the box around every pixel that differs from the top-left one (the background), over the image's side.
+- `withoutBackground(svg: string): string`: The master without its marked background (the element with `id="background"`, see `BACKGROUND_ID`), so only the mark is left to measure.
+- `applicationIconFiles(svg: string, render: RenderSvg, properties?: ApplicationIconOptions): ApplicationIconFile[]`: Every application icon a site needs, made from one master: a square SVG with a full-bleed background and the mark taking half of its side, centered (`MARK_SHARE`).
+- `interface ApplicationIconFile`: A file the application icon set writes, relative to the application's folder.
+- `interface ApplicationIconOptions`
+
+### `@sharadox/metadata-web-library/branch-address`
+
+- `branchAddress(url: string, environment?: BranchEnvironment): string`: The address of the deployment's own branch: the site's address in production, and on a preview the branch put before it (`development.<domain>`, `<feature>.development.<domain>`, `development.<product>.<domain>`).
+- `interface BranchEnvironment`: The Vercel system variables that tell which branch a deployment was built from.
+
+### `@sharadox/metadata-web-library/ico`
+
+- `interface IcoImage`: One PNG image inside an icon file, square, `size` pixels wide (at most 256).
+- `icoFile(images: readonly IcoImage[]): Uint8Array`: Packs square PNG images into one Windows icon file (`favicon.ico`), the way browsers and Windows read it: a header, one directory entry per image, then the images themselves.
+
+### `@sharadox/metadata-web-library/llms-text`
+
+- `llmsText(properties: LlmsTextOptions): string`: An `llms.txt` (llmstxt.org): a site described in plain Markdown for AI assistants — a title, a one-sentence summary, details, then sections of lists, steps or paragraphs.
+- `interface LlmsSection`: One part of an `llms.txt`: a heading and its lines (each becomes a list item unless `numbered` or `plain`).
+- `interface LlmsTextOptions`
+
+### `@sharadox/metadata-web-library/manifest`
+
+- `DEFAULT_ICONS: NonNullable<WebManifestOptions["icons"]>`: The icon files every installable Sharadox site ships: the root `/icon.svg` (Next.js's icon convention) and the PNGs `application-icon-build` writes into the site's static folder, `public/source/application-icon/`.
+- `webManifest(properties: WebManifestOptions): Manifest`: The web app manifest of an installable, online-only site: it opens in its own window (`standalone`), with a stable id, its colors and icons.
+- `interface WebManifestOptions`
+
+### `@sharadox/metadata-web-library/page-metadata`
+
+- `pageMetadata(properties: PageMetadataOptions<Locale>): Metadata`: Everything search engines and share cards need for a localized page, as a Next.js `Metadata` object: title and template, description, canonical address and hreflang alternates, Open Graph (with the locale and its alternatives), a large-image Twitter card and robots rules.
+- `interface PageMetadataOptions`
+
+### `@sharadox/metadata-web-library/robots`
+
+- `robots(properties: RobotsOptions): RobotsRules`: robots.txt rules: everything allowed, with the sitemap and host, or everything disallowed while the site isn't indexable.
+- `interface RobotsOptions`
+- `interface RobotsRules`: The rules Next.js's `robots()` returns.
+
+### `@sharadox/metadata-web-library/route`
+
+- `textRoute(text: () => string | Promise<string>, contentType?: string): { GET: () => Promise<Response> }`: A text file made by `text` (an llms.txt, for example).
+- `fileRoute(path: string, contentType?: string): { GET: () => Promise<Response> }`: A file from the application's folder, as published in the repository (the LICENSE.md, for example).
+- `securityTextRoute(properties: SecurityTextRouteOptions): { GET: () => Promise<Response> }`: The `/.well-known/security.txt` (RFC 9116), renewed for a year with every build, at the branch's own address.
+- `socialImageRoute(properties: SocialImageRouteOptions<Locale>): { generateStaticParams: () => { locale: string; name: string }[]; GET: any }`: The images to post on social media, `/[locale]/social/[name]` (`/en/social/landscape.png`…): every name in `SOCIAL_IMAGES` in every language, drawn at build time.
+- `pageShareImage(properties: PageShareImageOptions<Locale>): { size: { width: 1200; height: 630 }; contentType: "image/png"; alt: string; generateStaticParams: () => Promise<{ locale: string }[]>; image: any }`: A page's own share card, the Next.js way: everything one segment's `opengraph-image.tsx` exports (its size, type and alt text, the languages and pages to draw at build time, and the image), so that Next.js names the card in the page's `og:image` and `twitter:image` itself (Twitter takes the Open Graph card when the segment has no `twitter-image`).
+- `localizedShareImage(properties: LocalizedShareImageOptions<Locale>): { size; contentType; alt; generateStaticParams; image }`: A `[locale]/opengraph-image` or `twitter-image`: its size, type and alt text, one per language, and the image.
+- `interface RouteLocales`: A site's languages, as `defineLocales` gives them.
+- `type RouteContext = unknown`: A route's parameters, as Next.js passes them.
+- `interface SecurityTextRouteOptions extends Omit<SecurityTextOptions, "canonical">`
+- `interface SocialImageRouteOptions`
+- `interface LocalizedShareImageOptions`
+- `interface PageShareImageOptions`
+
+### `@sharadox/metadata-web-library/security-text`
+
+- `securityText(properties: SecurityTextOptions): string`: A `security.txt` (RFC 9116): how to report a vulnerability in the site, served at `/.well-known/security.txt`.
+- `interface SecurityTextOptions`
+
+### `@sharadox/metadata-web-library/share-card`
+
+- `interface ShareCardPage`: A page and what its share card says: its address after the locale and, in the card's language, its title and description (a site's list of its pages, which `pageShareImage` reads).
+
+### `@sharadox/metadata-web-library/share-image`
+
+- `SHARE_IMAGE_SIZE: { width: 1200; height: 630 }`: The size Open Graph and Twitter cards expect.
+- `shareImage(element: ShareImageElement, properties?: ShareImageOptions): ImageResponse`: Renders a share card (Open Graph and Twitter image) from JSX as a PNG response, with the given fonts or, without any, Next.js's built-in default font.
+- `interface ShareImageFont`: A font for the share image: its family name, file contents and weight.
+- `interface ShareImageOptions`
+- `type ShareImageElement = ReactElement`
+
+### `@sharadox/metadata-web-library/sitemap`
+
+- `localizedSitemap(properties: LocalizedSitemapOptions<Locale>): SitemapEntry[]`: A sitemap with one entry per page and locale, each listing every language version (hreflang) as an alternate, at the branch's own address (`branchAddress`).
+- `interface LocalizedSitemapOptions`
+- `interface SitemapEntry`: One sitemap entry, in the shape Next.js's `sitemap()` returns.
+
+### `@sharadox/metadata-web-library/social-image`
+
+- `SOCIAL_IMAGES: { landscape.png; portrait.png; landscape-headline.png; portrait-headline.png; background-landscape.png; background-portrait.png; background-square.png; email-card.png }`: The images a brand posts on social media (banners, stories, profile covers), beside the profile picture the app icon tool makes: the same background and mark, landscape (16:9) and portrait (9:16), each also with the site's headline; the background alone, landscape, portrait and square; and the landscape headline as a small rounded card for emails.
+- `socialImageScale(properties: { width: number; height: number }): number`: How much smaller than the full-size images one is drawn (1 for those, 2/5 for the email card).
+- `type SocialImageName = keyof typeof SOCIAL_IMAGES`: A social image's file name, such as `landscape.png`.
+- `SOCIAL_MARK_SHARE: 0.5`: The mark's share of the image's shorter side: half, as on the profile picture.
+- `socialMarkSize(properties: { width: number; height: number }): number`: How big the mark is drawn on a social image: half its shorter side (the height of a landscape image, the width of a portrait one).
+- `isSocialImageName(name: string): name is "landscape.png" | "portrait.png" | "landscape-headline.png" | "portrait-headline.png" | "background-landscape.png" | "background-portrait.png" | "backgr…`: Whether a name is one of the social images, for routes that take it from the address.
+
+### `@sharadox/metadata-web-library/structured-data`
+
+- `StructuredData(properties: StructuredDataProperties): Element`: Renders JSON-LD for search engines.
+- `type JsonLinkedData = Readonly<Record<string, unknown>>`: A schema.org JSON-LD object, for example `{ "@context": "https://schema.org", "@type": "Restaurant", … }`.
+- `interface StructuredDataProperties`
+
+### `@sharadox/metadata-web-library/structured-data-graph`
+
+- `structuredDataGraph(...nodes: Readonly<Record<string, unknown>>[]): JsonLinkedData`: Wraps schema.org nodes in one JSON-LD document (`@context` and `@graph`), so a page can describe several linked things (the business, the website, its services).
+
+### `@sharadox/metadata-web-library/svg-render`
+
+- `renderSvg(svg: string, size: number): RenderedImage`: Renders an SVG `size` pixels wide with resvg (the optional `@resvg/resvg-js` peer dependency), without system fonts, so the same file gives the same pixels on every machine.
+- `interface RenderedImage`: A square image rendered from SVG.
+- `type RenderSvg = (svg: string, size: number) => RenderedImage`: Renders an SVG `size` pixels wide.
