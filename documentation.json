@@ -1,0 +1,1352 @@
+{
+  "name": "@sharadox/metadata-web-library",
+  "description": "Everything search engines, share cards and installation need: page metadata, sitemaps, robots rules, web app manifests, app icons from one master, JSON-LD structured data and share images for Next.js.",
+  "homepage": "https://sharadox.com/en/documentation/metadata-web-library",
+  "install": "pnpm add -D @sharadox/metadata-web-library",
+  "guide": "Everything search engines, share cards and installation need from a Next.js site, built from a few facts about it.\n\n- **Page metadata:** title and template, description, canonical address, hreflang alternates, Open Graph with locales, a large Twitter card, robots rules.\n- **Search engine routes:** a localized sitemap with alternates, and robots rules.\n- **Installation:** a web app manifest for an installable, online-only site (stable id, standalone window, icons including maskable).\n- **App icons:** every icon a site needs (favicon, home screen, manifest, maskable, profile picture) made from one master.\n- **Structured data:** JSON-LD rendered safely, and a graph helper to link several nodes.\n- **Share cards:** one Open Graph and Twitter card per page and language, with the page's own title, rendered from JSX with your fonts at build time.\n\n## Use\n\n```ts\n// src/app/[locale]/layout.tsx\nimport { pageMetadata } from \"@sharadox/metadata-web-library/page-metadata\";\n\nexport async function generateMetadata({ params }) {\n  const { locale } = await params;\n  return pageMetadata({\n    name: \"Sharadox\",\n    url: \"https://sharadox.com\",\n    locales: LOCALES,\n    locale,\n    title: \"Sharadox · Technologies that simplify the world\",\n    description: \"…\",\n    titleTemplate: \"%s · Sharadox\",\n  });\n}\n```\n\n```ts\n// src/app/sitemap.ts, robots.ts, manifest.ts\nexport default () => localizedSitemap({ url: \"https://sharadox.com\", locales: LOCALES, otherPriority: 0.9 });\nexport default () => robots({ url: \"https://sharadox.com\", indexable: true });\nexport default () => webManifest({ name: \"Sharadox\", backgroundColor: \"#000000\", themeColor: \"#000000\" });\n```\n\n```tsx\n<StructuredData data={structuredDataGraph(organization, website)} />\n```\n\n### A share card for every page\n\nShare cards are Next.js's own file metadata: each page's segment has an `opengraph-image.tsx`, and Next.js names it in\nthe page's `og:image` and `twitter:image` itself (`/<locale><path>/opengraph-image?<hash>`; Twitter takes the Open\nGraph card when the segment has no `twitter-image`). `pageShareImage` gives everything the file exports: its size,\ntype and alt text, the languages (and the pages under a dynamic segment, or under a catch-all one last,\n`/documentation/[...module]`, however deep) to draw at build time, and the image, drawn\nfrom the site's list of pages with each page's title in each language and the brand's design:\n\n```tsx\n// src/app/[locale]/privacy/opengraph-image.tsx\nconst card = pageShareImage({ locales: LOCALES, pages: sitePages, render: renderShareImage, path: \"/privacy\" });\nexport const { size, contentType, alt, generateStaticParams } = card;\nexport default card.image;\n```\n\n- `pages(locale)` lists every page with its title and description in that language; a page without a title (the home\n  page) gets the brand's own card.\n- `path` is the segment's address after the locale: `\"\"` for the home page, and a dynamic segment in brackets,\n  `\"/portfolio/[project]\"`, draws one card for each page under it.\n- Next.js takes one alt text per file, the same in every language and for every page under a dynamic segment: the\n  page's title in the default language, or `alt` (which the home page and a dynamic segment must give).\n- Every page needs its own file, or it shows the card of the nearest segment above it that has one.\n- The home segment keeps a `twitter-image.tsx` too, so the address `/<locale>/twitter-image` keeps working:\n  `export { size, contentType, alt, generateStaticParams, default } from \"./opengraph-image\";`.\n- `pageMetadata` names no image unless given `image`, which would hide the segment's file. On a Vercel preview it\n  points `VERCEL_BRANCH_URL` at the branch's own domain, as Next.js names these files there whatever `metadataBase`\n  says (a `*.vercel.app` address otherwise).\n\nWith Cache Components (`cacheComponents: true`), a `render` that reads files (fonts, brand pictures) keeps the image\nfrom being prerendered. Draw the card's bytes in a cached function, and it is prerendered at build like the rest:\n\n```tsx\nasync function drawCard(options: Parameters<typeof renderShareImage>[0]) {\n  \"use cache\";\n  cacheLife(\"max\");\n  return new Uint8Array(await (await renderShareImage(options)).arrayBuffer());\n}\nconst card = pageShareImage({\n  locales: LOCALES,\n  pages: sitePages,\n  path: \"/privacy\",\n  render: async (options) => new Response(await drawCard(options), { headers: { \"content-type\": \"image/png\" } }),\n});\n```\n\n## App icons\n\nOne master makes every icon. It is `src/app/icon.svg`, which Next.js also serves as the SVG favicon:\n\n- a square `viewBox`\n- a full-bleed background (no rounded corners; each platform applies its own mask). A background that isn't one flat color (a texture, a photo) goes in an element with `id=\"background\"`, which is left out while the mark is measured\n- the mark centered, its larger side **half** of the icon's side\n\nWith the mark in the middle half, it stays clear of every mask (circles, rounded squares, and the maskable safe zone, a circle 80% wide), so the same picture serves as the favicon, the home screen icon, the maskable icon and the social profile picture.\n\n```sh\npnpm add -D @resvg/resvg-js\npnpm exec application-icon-build    # or: application-icon-build path/to/master.svg\n```\n\n`application-icons`, the command's old name, still runs it while sites' scripts call it by that name.\n\nThe command checks the master (square, mark at 50% ± 2%) and writes:\n\n| File                                         | Size             | Used for                                                                                           |\n| -------------------------------------------- | ---------------- | -------------------------------------------------------------------------------------------------- |\n| `src/app/favicon.ico`                        | 16, 32 and 48 px | Browser tabs, bookmarks, Windows                                                                   |\n| `src/app/apple-icon.png`                     | 180 px           | iPhone and iPad home screens                                                                       |\n| `public/source/application-icon/192x192.png` | 192 px           | Web app manifest (`DEFAULT_ICONS`)                                                                 |\n| `public/source/application-icon/512x512.png` | 512 px           | Web app manifest, install dialogs, Android adaptive icons (maskable: the mark is in the safe zone) |\n| `public/source/application-icon/index.png`   | 1080 px          | Profile picture for social profiles and the JSON-LD logo, so the same image shows everywhere       |\n\nCommit the files; builds don't run the command. Run it again whenever the master changes.",
+  "modules": [
+    {
+      "name": "application-icons",
+      "summary": "",
+      "exports": [
+        {
+          "name": "MARK_SHARE",
+          "kind": "constant",
+          "import": "@sharadox/metadata-web-library/application-icons",
+          "signatures": ["MARK_SHARE: 0.5"],
+          "summary": "The mark's share of the icon's side. With the mark inside the middle half, it stays clear of every mask: circles,\nrounded squares and the maskable icon's safe zone (a circle 80% wide). So one master works everywhere.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "MASTER_PATH",
+          "kind": "constant",
+          "import": "@sharadox/metadata-web-library/application-icons",
+          "signatures": ["MASTER_PATH: \"src/app/icon.svg\""],
+          "summary": "Where the master lives: `src/app/icon.svg`, which Next.js also serves as the SVG favicon.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "BACKGROUND_ID",
+          "kind": "constant",
+          "import": "@sharadox/metadata-web-library/application-icons",
+          "signatures": ["BACKGROUND_ID: \"background\""],
+          "summary": "A background that isn't one flat color (a photo, a texture) goes in an element with this id; it's left out while the\nmark is measured.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "ApplicationIconError",
+          "kind": "class",
+          "import": "@sharadox/metadata-web-library/application-icons",
+          "signatures": ["class ApplicationIconError extends Error"],
+          "summary": "Why a master can't make an application icon set.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "markShare",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/application-icons",
+          "signatures": ["markShare(pixels: Uint8Array, size: number): number"],
+          "summary": "The mark's share of a square image's side: the larger side of the box around every pixel that differs from the\ntop-left one (the background), over the image's side. 0 when the image is only background.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "withoutBackground",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/application-icons",
+          "signatures": ["withoutBackground(svg: string): string"],
+          "summary": "The master without its marked background (the element with `id=\"background\"`, see `BACKGROUND_ID`), so only the\nmark is left to measure. Masters with a plain background are returned as they are.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "applicationIconFiles",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/application-icons",
+          "signatures": [
+            "applicationIconFiles(svg: string, render: RenderSvg, properties?: ApplicationIconOptions): ApplicationIconFile[]"
+          ],
+          "summary": "Every application icon a site needs, made from one master: a square SVG with a full-bleed background and the mark taking\nhalf of its side, centered (`MARK_SHARE`). A background that isn't one flat color (a texture, a photo) goes in an\nelement with `id=\"background\"`, so the mark can still be measured. The master stays `src/app/icon.svg`; from it come\n\n- `src/app/favicon.ico` (16, 32 and 48 pixels)\n- `src/app/apple-icon.png` (180 pixels, the home screen icon on iPhone and iPad)\n- `public/source/application-icon/192x192.png` and `512x512.png` (the web app manifest's icons; the 512 one is also\n  its maskable icon, since the mark sits inside the safe zone), served at `/source/application-icon/…`\n- `public/source/application-icon/index.png` (1080 pixels, the profile picture for social profiles and the\n  JSON-LD logo, so the same image shows everywhere)\n\nThrows an `ApplicationIconError` when the master isn't square or the mark isn't half of its side.",
+          "examples": [
+            "for (const file of applicationIconFiles(readFileSync(MASTER_PATH, \"utf8\"), renderSvg)) writeFileSync(file.path, file.contents);"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "ApplicationIconFile",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/application-icons/type",
+          "signatures": ["interface ApplicationIconFile"],
+          "summary": "A file the application icon set writes, relative to the application's folder.",
+          "examples": [],
+          "members": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "contents",
+              "type": "Uint8Array",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ApplicationIconOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/application-icons/type",
+          "signatures": ["interface ApplicationIconOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "tolerance",
+              "type": "number",
+              "optional": true,
+              "summary": "How far the mark's share of the side may be from one half; 0.02 by default (48% to 52%).",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "branch-address",
+      "summary": "",
+      "exports": [
+        {
+          "name": "branchAddress",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/branch-address",
+          "signatures": ["branchAddress(url: string, environment?: BranchEnvironment): string"],
+          "summary": "The address of the deployment's own branch: the site's address in production, and on a preview the branch put\nbefore it (`development.<domain>`, `<feature>.development.<domain>`, `development.<product>.<domain>`). Next.js\nwould otherwise take Vercel's `*.vercel.app` address for previews. Outside Vercel, the site's address.",
+          "examples": [
+            "branchAddress(\"https://sharadox.com\"); // \"https://development.sharadox.com\" on development's preview"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "BranchEnvironment",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/branch-address/type",
+          "signatures": ["interface BranchEnvironment"],
+          "summary": "The Vercel system variables that tell which branch a deployment was built from.",
+          "examples": [],
+          "members": [
+            {
+              "name": "VERCEL_ENV",
+              "type": "string",
+              "optional": true,
+              "summary": "`production`, `preview` or `development`.",
+              "default": ""
+            },
+            {
+              "name": "VERCEL_GIT_COMMIT_REF",
+              "type": "string",
+              "optional": true,
+              "summary": "The git branch Vercel built: `index`, `development`, `<feature>.development`.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "ico",
+      "summary": "",
+      "exports": [
+        {
+          "name": "IcoImage",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/ico",
+          "signatures": ["interface IcoImage"],
+          "summary": "One PNG image inside an icon file, square, `size` pixels wide (at most 256).",
+          "examples": [],
+          "members": [
+            {
+              "name": "size",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "png",
+              "type": "Uint8Array",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "icoFile",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/ico",
+          "signatures": ["icoFile(images: readonly IcoImage[]): Uint8Array"],
+          "summary": "Packs square PNG images into one Windows icon file (`favicon.ico`), the way browsers and Windows read it: a\nheader, one directory entry per image, then the images themselves.",
+          "examples": [
+            "writeFileSync(\"src/app/favicon.ico\", icoFile([16, 32, 48].map((size) => ({ size, png: render(size) }))));"
+          ],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "llms-text",
+      "summary": "",
+      "exports": [
+        {
+          "name": "llmsText",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/llms-text",
+          "signatures": ["llmsText(properties: LlmsTextOptions): string"],
+          "summary": "An `llms.txt` (llmstxt.org): a site described in plain Markdown for AI assistants — a title, a one-sentence\nsummary, details, then sections of lists, steps or paragraphs. Serve it at `/llms.txt`.",
+          "examples": [
+            "llmsText({ title: \"Example\", summary: \"A bakery in Faro.\", sections: [{ title: \"Contact\", lines: [\"Email: hi@example.com\"] }] });"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "LlmsSection",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/llms-text/type",
+          "signatures": ["interface LlmsSection"],
+          "summary": "One part of an `llms.txt`: a heading and its lines (each becomes a list item unless `numbered` or `plain`).",
+          "examples": [],
+          "members": [
+            {
+              "name": "title",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "lines",
+              "type": "readonly string[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "style",
+              "type": "\"list\" | \"numbered\" | \"plain\"",
+              "optional": true,
+              "summary": "\"list\" (the default), \"numbered\" for steps, or \"plain\" for paragraphs.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "LlmsTextOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/llms-text/type",
+          "signatures": ["interface LlmsTextOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "title",
+              "type": "string",
+              "optional": false,
+              "summary": "The site's or business's name: the file's title.",
+              "default": ""
+            },
+            {
+              "name": "summary",
+              "type": "string",
+              "optional": false,
+              "summary": "One sentence on what it is, shown as the summary quote.",
+              "default": ""
+            },
+            {
+              "name": "details",
+              "type": "string",
+              "optional": true,
+              "summary": "A paragraph of detail after the summary.",
+              "default": ""
+            },
+            {
+              "name": "sections",
+              "type": "readonly LlmsSection[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "manifest",
+      "summary": "",
+      "exports": [
+        {
+          "name": "DEFAULT_ICONS",
+          "kind": "constant",
+          "import": "@sharadox/metadata-web-library/manifest",
+          "signatures": ["DEFAULT_ICONS: NonNullable<WebManifestOptions[\"icons\"]>"],
+          "summary": "The icon files every installable Sharadox site ships: the root `/icon.svg` (Next.js's icon convention) and the\nPNGs `application-icon-build` writes into the site's static folder, `public/source/application-icon/`. The 512 one\nis also the maskable icon: the mark sits inside the safe zone.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "webManifest",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/manifest",
+          "signatures": ["webManifest(properties: WebManifestOptions): Manifest"],
+          "summary": "The web app manifest of an installable, online-only site: it opens in its own window (`standalone`), with a\nstable id, its colors and icons. No service worker or offline support is involved.",
+          "examples": [
+            "// src/app/manifest.ts\nexport default () => webManifest({ name: \"Sharadox\", backgroundColor: \"#000000\", themeColor: \"#000000\" });"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "WebManifestOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/manifest/type",
+          "signatures": ["interface WebManifestOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "shortName",
+              "type": "string",
+              "optional": true,
+              "summary": "Shown under the home screen icon (about 12 characters); `name` by default.",
+              "default": ""
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "id",
+              "type": "string",
+              "optional": true,
+              "summary": "A stable identity, so browsers treat the app as the same one if `startUrl` changes; \"/\" by default.",
+              "default": ""
+            },
+            {
+              "name": "startUrl",
+              "type": "string",
+              "optional": true,
+              "summary": "\"/\" by default.",
+              "default": ""
+            },
+            {
+              "name": "backgroundColor",
+              "type": "string",
+              "optional": false,
+              "summary": "Splash and window colors.",
+              "default": ""
+            },
+            {
+              "name": "themeColor",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "icons",
+              "type": "{ src: string; sizes: string; type: string; purpose?: \"any\" | \"maskable\" | \"monochrome\" }[]",
+              "optional": true,
+              "summary": "Icons; by default `/icon.svg` (any size), `/source/application-icon/192x192.png` and\n`/source/application-icon/512x512.png`, the latter also with purpose \"maskable\" (the mark sits inside the safe\nzone for round launchers).",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "page-metadata",
+      "summary": "",
+      "exports": [
+        {
+          "name": "pageMetadata",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/page-metadata",
+          "signatures": ["pageMetadata(properties: PageMetadataOptions<Locale>): Metadata"],
+          "summary": "Everything search engines and share cards need for a localized page, as a Next.js `Metadata` object: title and\ntemplate, description, canonical address and hreflang alternates, Open Graph (with the locale and its\nalternatives), a large-image Twitter card and robots rules. Every address is the branch's own (`branchAddress`:\n`development.<domain>` on development's preview). The share cards are Next.js's file metadata: each page segment's\n`opengraph-image.tsx` (`pageShareImage`), which Next.js names itself; on a Vercel preview Next.js names those on\n`VERCEL_BRANCH_URL`, the `*.vercel.app` address, whatever `metadataBase` says, so this points it at the branch's\nown domain. `image` names another card instead (a static 1200×630 file under `/source/`), described fully (its\nsize, and its type from its extension).",
+          "examples": [
+            "export async function generateMetadata({ params }) {\n  const { locale } = await params;\n  return pageMetadata({ name: \"Sharadox\", url: \"https://sharadox.com\", locales: LOCALES, locale,\n    title: \"Sharadox · Technologies that simplify the world\", description: \"…\" });\n}"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "PageMetadataOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/page-metadata/type",
+          "signatures": ["interface PageMetadataOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "summary": "The site's name, for example \"Sharadox\".",
+              "default": ""
+            },
+            {
+              "name": "url",
+              "type": "string",
+              "optional": false,
+              "summary": "The production address without a trailing slash, for example \"https://sharadox.com\"; previews of development\nand its features use their branch's own (`branchAddress`).",
+              "default": ""
+            },
+            {
+              "name": "locales",
+              "type": "Locales<Locale>",
+              "optional": false,
+              "summary": "The site's locales (from `defineLocales`).",
+              "default": ""
+            },
+            {
+              "name": "locale",
+              "type": "Locale",
+              "optional": false,
+              "summary": "The locale of this page.",
+              "default": ""
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "optional": false,
+              "summary": "The page title, as shown in search results and share cards.",
+              "default": ""
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "optional": false,
+              "summary": "The page description (about 150 characters).",
+              "default": ""
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "optional": true,
+              "summary": "The path after the locale, for example \"/contact\"; the home page by default.",
+              "default": ""
+            },
+            {
+              "name": "titleTemplate",
+              "type": "string",
+              "optional": true,
+              "summary": "How sub-pages build their titles from this one; `%s` is the sub-page's title. Default: \"%s · <name>\", with the shared separator.",
+              "default": ""
+            },
+            {
+              "name": "keywords",
+              "type": "readonly string[]",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "image",
+              "type": "{ path: string; alt: string }",
+              "optional": true,
+              "summary": "A share card for this page other than the one Next.js names from its segment's `opengraph-image` file\n(`pageShareImage`), for example a static 1200×630 file `{ path: \"/source/…/index.png\", alt: \"Sharadox\" }`, used\nfor Open Graph and Twitter alike, its type taken from its extension (`.png`, `.jpg`, `.jpeg`, `.webp`). It hides\nthe segment's own files.",
+              "default": ""
+            },
+            {
+              "name": "indexable",
+              "type": "boolean",
+              "optional": true,
+              "summary": "False keeps the page out of search engines (previews, demos). True by default.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "robots",
+      "summary": "",
+      "exports": [
+        {
+          "name": "robots",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/robots",
+          "signatures": ["robots(properties: RobotsOptions): RobotsRules"],
+          "summary": "robots.txt rules: everything allowed, with the sitemap and host, or everything disallowed while the site isn't\nindexable. The addresses are the branch's own (`branchAddress`).",
+          "examples": [
+            "// src/app/robots.ts\nexport default () => robots({ url: \"https://sharadox.com\", indexable: true });"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "RobotsOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/robots/type",
+          "signatures": ["interface RobotsOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "url",
+              "type": "string",
+              "optional": false,
+              "summary": "The site's public address without a trailing slash.",
+              "default": ""
+            },
+            {
+              "name": "indexable",
+              "type": "boolean",
+              "optional": false,
+              "summary": "False keeps the whole site out of search engines (previews before a launch).",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "RobotsRules",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/robots/type",
+          "signatures": ["interface RobotsRules"],
+          "summary": "The rules Next.js's `robots()` returns.",
+          "examples": [],
+          "members": [
+            {
+              "name": "rules",
+              "type": "{ userAgent: string; allow?: string; disallow?: string }",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "sitemap",
+              "type": "string",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "host",
+              "type": "string",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "route",
+      "summary": "",
+      "exports": [
+        {
+          "name": "textRoute",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/route",
+          "signatures": [
+            "textRoute(text: () => string | Promise<string>, contentType?: string): { GET: () => Promise<Response> }"
+          ],
+          "summary": "A text file made by `text` (an llms.txt, for example).",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "fileRoute",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/route",
+          "signatures": ["fileRoute(path: string, contentType?: string): { GET: () => Promise<Response> }"],
+          "summary": "A file from the application's folder, as published in the repository (the LICENSE.md, for example).",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "securityTextRoute",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/route",
+          "signatures": ["securityTextRoute(properties: SecurityTextRouteOptions): { GET: () => Promise<Response> }"],
+          "summary": "The `/.well-known/security.txt` (RFC 9116), renewed for a year with every build, at the branch's own address.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "socialImageRoute",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/route",
+          "signatures": [
+            "socialImageRoute(properties: SocialImageRouteOptions<Locale>): { generateStaticParams: () => { locale: string; name: string }[]; GET: any }"
+          ],
+          "summary": "The images to post on social media, `/[locale]/social/[name]` (`/en/social/landscape.png`…): every name in\n`SOCIAL_IMAGES` in every language, drawn at build time. Add `dynamic = \"force-static\"` and `dynamicParams = false`\nin the route file.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "pageShareImage",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/route",
+          "signatures": [
+            "pageShareImage(properties: PageShareImageOptions<Locale>): { size: { width: 1200; height: 630 }; contentType: \"image/png\"; alt: string; generateStaticParams: () => Promise<{ locale: string }[]>; image: any }"
+          ],
+          "summary": "A page's own share card, the Next.js way: everything one segment's `opengraph-image.tsx` exports (its size, type\nand alt text, the languages and pages to draw at build time, and the image), so that Next.js names the card in the\npage's `og:image` and `twitter:image` itself (Twitter takes the Open Graph card when the segment has no\n`twitter-image`). Each language's card shows the page's title there; a segment with a dynamic part\n(`/portfolio/[project]`, or a catch-all last, `/documentation/[...module]`) draws one card per page under it. Next.js takes one alt text per file: the page's title in\nthe default language unless `alt` is given (which a page without a title and a dynamic segment need). Pages and\nlanguages the site doesn't have are not found. With Cache Components, pass a `render` that draws the card's bytes\nin a `\"use cache\"` function with `cacheLife(\"max\")`, or reading its fonts keeps the image from being prerendered.",
+          "examples": [
+            "// src/app/[locale]/privacy/opengraph-image.tsx\nconst card = pageShareImage({ locales: LOCALES, pages: sitePages, render: renderShareImage, path: \"/privacy\" });\nexport const { size, contentType, alt, generateStaticParams } = card;\nexport default card.image;\n// src/app/[locale]/twitter-image.tsx, where a segment needs its own (the old /<locale>/twitter-image address)\nexport { size, contentType, alt, generateStaticParams, default } from \"./opengraph-image\";"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "localizedShareImage",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/route",
+          "signatures": [
+            "localizedShareImage(properties: LocalizedShareImageOptions<Locale>): { size; contentType; alt; generateStaticParams; image }"
+          ],
+          "summary": "A `[locale]/opengraph-image` or `twitter-image`: its size, type and alt text, one per language, and the image.",
+          "examples": [
+            "const share = localizedShareImage({ locales: LOCALES, alt: SITE.name, render: renderShareImage });\nexport const { size, contentType, alt, generateStaticParams } = share;\nexport default share.image;"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "RouteLocales",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/route/type",
+          "signatures": ["interface RouteLocales"],
+          "summary": "A site's languages, as `defineLocales` gives them.",
+          "examples": [],
+          "members": [
+            {
+              "name": "staticParams",
+              "type": "(): { locale: string }[]",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "RouteContext",
+          "kind": "type",
+          "import": "@sharadox/metadata-web-library/route/type",
+          "signatures": ["type RouteContext = unknown"],
+          "summary": "A route's parameters, as Next.js passes them.",
+          "examples": [],
+          "members": [
+            {
+              "name": "params",
+              "type": "Promise<Parameters>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "SecurityTextRouteOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/route/type",
+          "signatures": ["interface SecurityTextRouteOptions extends Omit<SecurityTextOptions, \"canonical\">"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "url",
+              "type": "string",
+              "optional": false,
+              "summary": "The site's address, for example \"https://example.com\": the file's own address is built from it.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "SocialImageRouteOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/route/type",
+          "signatures": ["interface SocialImageRouteOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "locales",
+              "type": "RouteLocales",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "render",
+              "type": "(options: { locale; name }): Response | Promise<Response>",
+              "optional": false,
+              "summary": "Draws one social image in one language.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "LocalizedShareImageOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/route/type",
+          "signatures": ["interface LocalizedShareImageOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "locales",
+              "type": "RouteLocales",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "alt",
+              "type": "string",
+              "optional": false,
+              "summary": "What the image shows, for those who can't see it.",
+              "default": ""
+            },
+            {
+              "name": "render",
+              "type": "(options: { locale: Locale; width: number; height: number }): Response | Promise<Response>",
+              "optional": false,
+              "summary": "Draws the share image in one language at the given size.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "PageShareImageOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/route/type",
+          "signatures": ["interface PageShareImageOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "locales",
+              "type": "RouteLocales & { defaultLocale: string }",
+              "optional": false,
+              "summary": "The site's languages, as `defineLocales` gives them; the alt text is in the default one.",
+              "default": ""
+            },
+            {
+              "name": "pages",
+              "type": "(locale: Locale): readonly ShareCardPage[]",
+              "optional": false,
+              "summary": "Every page of the site in a language, with its title there (`sitePages`).",
+              "default": ""
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "summary": "The segment's address after the locale, as its folder names it: \"/privacy\", \"\" for the home page, and with its\ndynamic segments in brackets, \"/portfolio/[project]\", for one card per page under it.",
+              "default": ""
+            },
+            {
+              "name": "alt",
+              "type": "string",
+              "optional": true,
+              "summary": "What the card shows, for those who can't see it. Next.js takes one alt text per file, for every language and\nevery page under a dynamic segment: by default the page's title in the default language; required for a page\nwithout a title (the home page) and for a dynamic segment.",
+              "default": ""
+            },
+            {
+              "name": "render",
+              "type": "(options: ShareCardPage & { locale: Locale; width: number; height: number }): Response | Promise<Response>",
+              "optional": false,
+              "summary": "Draws one page's card in one language at the given size; a page without a title gets the brand's own card.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "security-text",
+      "summary": "",
+      "exports": [
+        {
+          "name": "securityText",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/security-text",
+          "signatures": ["securityText(properties: SecurityTextOptions): string"],
+          "summary": "A `security.txt` (RFC 9116): how to report a vulnerability in the site, served at `/.well-known/security.txt`. It\nexpires a year after it is built unless told otherwise, so a site rebuilt at least once a year stays valid.",
+          "examples": [
+            "// src/app/.well-known/security.txt/route.ts\nexport const GET = () => new Response(securityText({ contact: \"mailto:security@example.com\",\n  canonical: \"https://example.com/.well-known/security.txt\" }), { headers: { \"content-type\": \"text/plain\" } });"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "SecurityTextOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/security-text/type",
+          "signatures": ["interface SecurityTextOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "contact",
+              "type": "string | readonly string[]",
+              "optional": false,
+              "summary": "Where to report a vulnerability: \"mailto:security@example.com\" or a web address.",
+              "default": ""
+            },
+            {
+              "name": "canonical",
+              "type": "string",
+              "optional": false,
+              "summary": "The file's own address, for example \"https://example.com/.well-known/security.txt\".",
+              "default": ""
+            },
+            {
+              "name": "expires",
+              "type": "Date",
+              "optional": true,
+              "summary": "When the file stops being valid; a year after `now` by default (the standard asks for under a year).",
+              "default": ""
+            },
+            {
+              "name": "preferredLanguages",
+              "type": "readonly string[]",
+              "optional": true,
+              "summary": "Languages reports are read in, for example [\"en\", \"pt\"].",
+              "default": ""
+            },
+            {
+              "name": "policy",
+              "type": "string",
+              "optional": true,
+              "summary": "A page with the security policy.",
+              "default": ""
+            },
+            {
+              "name": "now",
+              "type": "Date",
+              "optional": true,
+              "summary": "Today, for the default expiry (tests).",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "share-card",
+      "summary": "",
+      "exports": [
+        {
+          "name": "ShareCardPage",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/share-card/type",
+          "signatures": ["interface ShareCardPage"],
+          "summary": "A page and what its share card says: its address after the locale and, in the card's language, its title and\ndescription (a site's list of its pages, which `pageShareImage` reads).",
+          "examples": [],
+          "members": [
+            {
+              "name": "path",
+              "type": "string",
+              "optional": false,
+              "summary": "The path after the locale, for example \"/privacy\"; \"\" is the home page.",
+              "default": ""
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "optional": true,
+              "summary": "The page's title, in the card's language. Without one, the card is the brand's own (the home page's).",
+              "default": ""
+            },
+            {
+              "name": "description",
+              "type": "string",
+              "optional": true,
+              "summary": "The page's description, in the card's language, for the card to show where it fits.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "share-image",
+      "summary": "",
+      "exports": [
+        {
+          "name": "SHARE_IMAGE_SIZE",
+          "kind": "constant",
+          "import": "@sharadox/metadata-web-library/share-image",
+          "signatures": ["SHARE_IMAGE_SIZE: { width: 1200; height: 630 }"],
+          "summary": "The size Open Graph and Twitter cards expect.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "shareImage",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/share-image",
+          "signatures": ["shareImage(element: ShareImageElement, properties?: ShareImageOptions): ImageResponse"],
+          "summary": "Renders a share card (Open Graph and Twitter image) from JSX as a PNG response, with the given fonts or, without\nany, Next.js's built-in default font. Use it in\n`opengraph-image.tsx` and `twitter-image.tsx`; the design stays in the site's own library.",
+          "examples": [
+            "export default async function Image() {\n  return shareImage(<div style={{ display: \"flex\" }}>Sharadox</div>, { fonts: [{ name: \"Geist\", data: font }] });\n}"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "ShareImageFont",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/share-image/type",
+          "signatures": ["interface ShareImageFont"],
+          "summary": "A font for the share image: its family name, file contents and weight.",
+          "examples": [],
+          "members": [
+            {
+              "name": "name",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "data",
+              "type": "ArrayBuffer | Buffer<ArrayBufferLike>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "weight",
+              "type": "100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "style",
+              "type": "\"normal\" | \"italic\"",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ShareImageOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/share-image/type",
+          "signatures": ["interface ShareImageOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "width",
+              "type": "number",
+              "optional": true,
+              "summary": "1200×630 by default, the size Open Graph and Twitter cards expect.",
+              "default": ""
+            },
+            {
+              "name": "height",
+              "type": "number",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "fonts",
+              "type": "ShareImageFont[]",
+              "optional": true,
+              "summary": "Next.js's built-in default font when none are given.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ShareImageElement",
+          "kind": "type",
+          "import": "@sharadox/metadata-web-library/share-image/type",
+          "signatures": ["type ShareImageElement = ReactElement"],
+          "summary": "",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "sitemap",
+      "summary": "",
+      "exports": [
+        {
+          "name": "localizedSitemap",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/sitemap",
+          "signatures": ["localizedSitemap(properties: LocalizedSitemapOptions<Locale>): SitemapEntry[]"],
+          "summary": "A sitemap with one entry per page and locale, each listing every language version (hreflang) as an alternate, at the\nbranch's own address (`branchAddress`).",
+          "examples": [
+            "// src/app/sitemap.ts\nexport default () => localizedSitemap({ url: \"https://sharadox.com\", locales: LOCALES, otherPriority: 0.9 });"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "LocalizedSitemapOptions",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/sitemap/type",
+          "signatures": ["interface LocalizedSitemapOptions"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "url",
+              "type": "string",
+              "optional": false,
+              "summary": "The site's public address without a trailing slash, for example \"https://sharadox.com\".",
+              "default": ""
+            },
+            {
+              "name": "locales",
+              "type": "Locales<Locale>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "paths",
+              "type": "readonly string[]",
+              "optional": true,
+              "summary": "Paths after the locale; the home page (`\"\"`) by default.",
+              "default": ""
+            },
+            {
+              "name": "priority",
+              "type": "number",
+              "optional": true,
+              "summary": "Priority of the default locale's pages; the others get `otherPriority`.",
+              "default": ""
+            },
+            {
+              "name": "otherPriority",
+              "type": "number",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "changeFrequency",
+              "type": "\"always\" | \"hourly\" | \"daily\" | \"weekly\" | \"monthly\" | \"yearly\" | \"never\"",
+              "optional": true,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "lastModified",
+              "type": "Date",
+              "optional": true,
+              "summary": "Now by default.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "SitemapEntry",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/sitemap/type",
+          "signatures": ["interface SitemapEntry"],
+          "summary": "One sitemap entry, in the shape Next.js's `sitemap()` returns.",
+          "examples": [],
+          "members": [
+            {
+              "name": "url",
+              "type": "string",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "lastModified",
+              "type": "Date",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "changeFrequency",
+              "type": "NonNullable<\"always\" | \"hourly\" | \"daily\" | \"weekly\" | \"monthly\" | \"yearly\" | \"never\" | undefined>",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "priority",
+              "type": "number",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            },
+            {
+              "name": "alternates",
+              "type": "{ languages: Record<string, string> }",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "social-image",
+      "summary": "",
+      "exports": [
+        {
+          "name": "SOCIAL_IMAGES",
+          "kind": "constant",
+          "import": "@sharadox/metadata-web-library/social-image",
+          "signatures": [
+            "SOCIAL_IMAGES: { landscape.png; portrait.png; landscape-headline.png; portrait-headline.png; background-landscape.png; background-portrait.png; background-square.png; email-card.png }"
+          ],
+          "summary": "The images a brand posts on social media (banners, stories, profile covers), beside the profile picture the app\nicon tool makes: the same background and mark, landscape (16:9) and portrait (9:16), each also with the site's\nheadline; the background alone, landscape, portrait and square; and the landscape headline as a small rounded card\nfor emails. Each says whether\nit carries the `mark` and the `headline`, and its corners' `radius` (the rest is transparent). Sites draw the\nsmaller ones in proportion (`socialImageScale`). The mark takes half of the image's shorter side, as on the profile picture (`MARK_SHARE`).\n\nEach site draws them in its own library (with `shareImage`) and serves them at `/<locale>/social/<name>`, so they\nare always in step with the brand and ready to download.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "socialImageScale",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/social-image",
+          "signatures": ["socialImageScale(properties: { width: number; height: number }): number"],
+          "summary": "How much smaller than the full-size images one is drawn (1 for those, 2/5 for the email card).",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "SocialImageName",
+          "kind": "type",
+          "import": "@sharadox/metadata-web-library/social-image",
+          "signatures": ["type SocialImageName = keyof typeof SOCIAL_IMAGES"],
+          "summary": "A social image's file name, such as `landscape.png`.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "SOCIAL_MARK_SHARE",
+          "kind": "constant",
+          "import": "@sharadox/metadata-web-library/social-image",
+          "signatures": ["SOCIAL_MARK_SHARE: 0.5"],
+          "summary": "The mark's share of the image's shorter side: half, as on the profile picture.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "socialMarkSize",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/social-image",
+          "signatures": ["socialMarkSize(properties: { width: number; height: number }): number"],
+          "summary": "How big the mark is drawn on a social image: half its shorter side (the height of a landscape image, the width of\na portrait one).",
+          "examples": ["socialMarkSize(SOCIAL_IMAGES[\"landscape.png\"]); // 540"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "isSocialImageName",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/social-image",
+          "signatures": [
+            "isSocialImageName(name: string): name is \"landscape.png\" | \"portrait.png\" | \"landscape-headline.png\" | \"portrait-headline.png\" | \"background-landscape.png\" | \"background-portrait.png\" | \"backgr…"
+          ],
+          "summary": "Whether a name is one of the social images, for routes that take it from the address.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "structured-data",
+      "summary": "",
+      "exports": [
+        {
+          "name": "StructuredData",
+          "kind": "component",
+          "import": "@sharadox/metadata-web-library/structured-data",
+          "signatures": ["StructuredData(properties: StructuredDataProperties): Element"],
+          "summary": "Renders JSON-LD for search engines. `<` is escaped, so the data can never close the script tag early.",
+          "examples": ["<StructuredData data={structuredDataGraph(organization, website)} />"],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "JsonLinkedData",
+          "kind": "type",
+          "import": "@sharadox/metadata-web-library/structured-data/type",
+          "signatures": ["type JsonLinkedData = Readonly<Record<string, unknown>>"],
+          "summary": "A schema.org JSON-LD object, for example `{ \"@context\": \"https://schema.org\", \"@type\": \"Restaurant\", … }`.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "StructuredDataProperties",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/structured-data/type",
+          "signatures": ["interface StructuredDataProperties"],
+          "summary": "",
+          "examples": [],
+          "members": [
+            {
+              "name": "data",
+              "type": "JsonLinkedData",
+              "optional": false,
+              "summary": "",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "structured-data-graph",
+      "summary": "",
+      "exports": [
+        {
+          "name": "structuredDataGraph",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/structured-data-graph",
+          "signatures": ["structuredDataGraph(...nodes: Readonly<Record<string, unknown>>[]): JsonLinkedData"],
+          "summary": "Wraps schema.org nodes in one JSON-LD document (`@context` and `@graph`), so a page can describe several linked\nthings (the business, the website, its services).",
+          "examples": [
+            "structuredDataGraph({ \"@type\": \"Organization\", name: \"Sharadox\" }, { \"@type\": \"WebSite\", url: \"https://sharadox.com\" });"
+          ],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "svg-render",
+      "summary": "",
+      "exports": [
+        {
+          "name": "renderSvg",
+          "kind": "function",
+          "import": "@sharadox/metadata-web-library/svg-render",
+          "signatures": ["renderSvg(svg: string, size: number): RenderedImage"],
+          "summary": "Renders an SVG `size` pixels wide with resvg (the optional `@resvg/resvg-js` peer dependency), without system\nfonts, so the same file gives the same pixels on every machine.",
+          "examples": [
+            "writeFileSync(\"public/source/application-icon/192x192.png\", renderSvg(readFileSync(\"src/app/icon.svg\", \"utf8\"), 192).png);"
+          ],
+          "members": [],
+          "deprecated": null
+        },
+        {
+          "name": "RenderedImage",
+          "kind": "interface",
+          "import": "@sharadox/metadata-web-library/svg-render/type",
+          "signatures": ["interface RenderedImage"],
+          "summary": "A square image rendered from SVG.",
+          "examples": [],
+          "members": [
+            {
+              "name": "size",
+              "type": "number",
+              "optional": false,
+              "summary": "Its width and height in pixels.",
+              "default": ""
+            },
+            {
+              "name": "png",
+              "type": "Uint8Array",
+              "optional": false,
+              "summary": "The image as a PNG file.",
+              "default": ""
+            },
+            {
+              "name": "pixels",
+              "type": "Uint8Array",
+              "optional": false,
+              "summary": "Its pixels, four bytes each (red, green, blue, alpha), row by row.",
+              "default": ""
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "RenderSvg",
+          "kind": "type",
+          "import": "@sharadox/metadata-web-library/svg-render/type",
+          "signatures": ["type RenderSvg = (svg: string, size: number) => RenderedImage"],
+          "summary": "Renders an SVG `size` pixels wide.",
+          "examples": [],
+          "members": [],
+          "deprecated": null
+        }
+      ]
+    }
+  ]
+}
