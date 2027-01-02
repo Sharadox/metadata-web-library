@@ -2,9 +2,9 @@
 
 What changed in each version of `@sharadox/metadata-web-library`, newest first.
 
-## 0.13.2
+## 0.14.0
 
-pageShareImage draws the pages under a catch-all segment last in the path (/documentation/[...module]), however deep, its parameter every part left.
+branchAddress reads the deployment through web-library's vercelDeployment (VERCEL_TARGET_ENV first, else VERCEL_ENV), so a local test server given a preview build's target and branch, with no Vercel marker, names the branch's address on pages drawn on request, as the build's prerendered pages do (needs web-library 0.15.0). pageShareImage draws the pages under a catch-all segment last in the path (/documentation/[...module]), however deep, its parameter every part left.
 
 ## 0.13.1
 

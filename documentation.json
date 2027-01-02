@@ -137,7 +137,7 @@
           "kind": "function",
           "import": "@sharadox/metadata-web-library/branch-address",
           "signatures": ["branchAddress(url: string, environment?: BranchEnvironment): string"],
-          "summary": "The address of the deployment's own branch: the site's address in production, and on a preview the branch put\nbefore it (`development.<domain>`, `<feature>.development.<domain>`, `development.<product>.<domain>`). Next.js\nwould otherwise take Vercel's `*.vercel.app` address for previews. Outside Vercel, the site's address.",
+          "summary": "The address of the deployment's own branch: the site's address in production, and on a preview the branch put\nbefore it (`development.<domain>`, `<feature>.development.<domain>`, `development.<product>.<domain>`). Next.js\nwould otherwise take Vercel's `*.vercel.app` address for previews. Outside Vercel, the site's address, unless a local\ntest server is given a preview build's target and branch (`vercelDeployment`: `VERCEL_TARGET_ENV`, no Vercel marker).",
           "examples": [
             "branchAddress(\"https://sharadox.com\"); // \"https://development.sharadox.com\" on development's preview"
           ],
@@ -157,6 +157,13 @@
               "type": "string",
               "optional": true,
               "summary": "`production`, `preview` or `development`.",
+              "default": ""
+            },
+            {
+              "name": "VERCEL_TARGET_ENV",
+              "type": "string",
+              "optional": true,
+              "summary": "The same, read first (Vercel sets it at build and run time; a local test server is given it alone).",
               "default": ""
             },
             {
